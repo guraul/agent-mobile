@@ -6,6 +6,8 @@ import { colors, spacing } from "@/theme";
 import { ScreenHeader, Text, Box, Button } from "@/components";
 import { loadToken } from "@/services/auth";
 import { fetchKbDoc } from "@/services/memory/client";
+import { KB_READ_ENABLED } from "@/config/features";
+import { t, useLocale } from "@/i18n";
 
 // KB Document Reader（v0.1.1）：Memory → Knows → Search → Result → Document 的最后一环。
 // 只读（canonical = llm-wiki vault）；BFF /api/product/kb/doc/[...path] 受限读取（vault 内 + .md + 防 traversal）。
@@ -20,13 +22,20 @@ interface KbDoc {
 export default function KbDocScreen() {
   const router = useRouter();
   const { ref, title } = useLocalSearchParams<{ ref: string; title?: string }>();
+  useLocale();
   const [doc, setDoc] = useState<KbDoc | null>(null);
-  const [loading, setLoading] = useState(true);
+  // 开关关闭时不要「加载中」首帧（effect 要等首帧后才跑）；开启时恢复原行为
+  const [loading, setLoading] = useState(KB_READ_ENABLED);
   const [error, setError] = useState<string | null>(null);
 
   // 初始态 loading=true，所以挂载首次加载不需要再置 true；手动刷新走 reload。
   // 取数后用 promise 回调落地 state（effect 同步段不碰 setter）。
   const load = useCallback(() => {
+    // 开关关闭时不发起任何读取（2026-12-05：先断开 llm-wiki 读取）
+    if (!KB_READ_ENABLED) {
+      setLoading(false);
+      return Promise.resolve();
+    }
     if (!ref) return Promise.resolve();
     return loadToken()
       .then(() => fetchKbDoc(ref))
@@ -62,7 +71,11 @@ export default function KbDocScreen() {
         testID="kb-doc-header"
       />
       <ScrollView style={s.scroll} contentContainerStyle={s.content}>
-        {error ? (
+        {!KB_READ_ENABLED ? (
+          <Box padding="sm" backgroundColor="surface.1" rounded="md" testID="kb-doc-disabled">
+            <Text variant="caption" color="muted">{t("pulse.knowledge.disabled.body")}</Text>
+          </Box>
+        ) : error ? (
           <Box padding="sm" backgroundColor="surface.1" rounded="md" testID="kb-doc-error">
             <Text variant="caption" color="error">{error}</Text>
           </Box>
