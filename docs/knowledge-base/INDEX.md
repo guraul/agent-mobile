@@ -80,6 +80,7 @@ Settings（连接/账号/BFF 地址/model 偏好）/ Memory / Knowledge / Fund �
 | Memory sheet（REMEMBERS 记忆 + forget） | pulse-stream | `agent-mobile-app/src/components/pulse/MemorySheet.tsx` + `services/memory/` |
 | memx 记忆插件部署/诊断（注入通道、USER.md 落盘、kv 诊断查法） | opencode 侧 | `docs/knowledge-base/OPERATIONS.md` §memx v2 记忆插件 |
 | Knowledge sheet（KB 检索 → `/kb/doc`） | pulse-stream | `agent-mobile-app/src/components/pulse/KnowledgeSheet.tsx` |
+| **知识库边界 / llm-wiki 断开状态** | [KB_BOUNDARY.md](KB_BOUNDARY.md) | 读开关、写路径责任、盘点结论 |
 | KB 文档阅读屏（`/kb/doc`） | services | `agent-mobile-app/src/app/kb/doc.tsx` |
 | Runtime presence（opencode 离线识别与诚实呈现） | services | `agent-mobile-app/src/services/runtime-presence.ts` |
 | Responsibilities / Assignment 管理面 + 详情（授权/执行历史投影，revoke/repair/compensate） | services | `agent-mobile-app/src/app/assignments/` + `services/assignment/` |

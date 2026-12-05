@@ -191,6 +191,9 @@ const en = {
   "pulse.knowledge.search": "Search",
   "pulse.knowledge.unconfigured": "Knowledge vault is not configured (LLM_WIKI_VAULT).",
   "pulse.knowledge.empty": "No matches.",
+  "pulse.knowledge.disabled.title": "Knowledge is paused",
+  "pulse.knowledge.disabled.body":
+    "Sources are detached for now. Nothing is read from or written to the knowledge base.",
 
   // ── KB：最近的决定（A2；查询为空时的列表形态）──────────────────────────
   "kb.decisions.title": "Recent decisions",
@@ -665,6 +668,8 @@ const zh = {
   "pulse.knowledge.search": "搜索",
   "pulse.knowledge.unconfigured": "知识库 vault 未配置（LLM_WIKI_VAULT）",
   "pulse.knowledge.empty": "无匹配结果",
+  "pulse.knowledge.disabled.title": "知识库已暂停",
+  "pulse.knowledge.disabled.body": "资料源暂时断开，当前不读也不写知识库。",
 
   // ── KB：最近的决定（A2）────────────────────────────────────────────────
   "kb.decisions.title": "最近的决定",

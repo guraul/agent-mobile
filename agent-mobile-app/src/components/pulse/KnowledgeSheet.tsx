@@ -7,6 +7,7 @@ import { Input } from "../primitives/Input";
 import { Text } from "../primitives/Text";
 import { Icon } from "../primitives/Icon";
 import { listKbDecisions, searchKb, type KbDecisionItem, type KbHit } from "../../services/memory/client";
+import { KB_READ_ENABLED } from "../../config/features";
 import { loadToken } from "../../services/auth";
 import { colors, radius, spacing } from "../../theme";
 import { t, useLocale } from "../../i18n";
@@ -72,11 +73,13 @@ export function KnowledgeSheet({
   }, []);
 
   useEffect(() => {
-    if (!visible) return;
+    // 开关关闭时不发任何请求（2026-12-05：先断开 llm-wiki 读取）
+    if (!visible || !KB_READ_ENABLED) return;
     loadDecisions();
   }, [visible, loadDecisions]);
 
   const runSearch = useCallback(async () => {
+    if (!KB_READ_ENABLED) return;
     const q = query.trim();
     if (!q) return;
     setLoading(true);
@@ -93,6 +96,17 @@ export function KnowledgeSheet({
       setLoading(false);
     }
   }, [query]);
+
+  if (!KB_READ_ENABLED) {
+    return (
+      <BottomSheet visible={visible} onClose={onClose} testID="knowledge-sheet">
+        <View style={{ gap: spacing.xxs }} testID="knowledge-disabled">
+          <Text variant="title" color="ink">{t("pulse.knowledge.disabled.title")}</Text>
+          <Text variant="caption" color="muted">{t("pulse.knowledge.disabled.body")}</Text>
+        </View>
+      </BottomSheet>
+    );
+  }
 
   return (
     <BottomSheet visible={visible} onClose={onClose} testID="knowledge-sheet">
