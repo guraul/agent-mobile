@@ -24,7 +24,8 @@ export default function KbDocScreen() {
   const { ref, title } = useLocalSearchParams<{ ref: string; title?: string }>();
   useLocale();
   const [doc, setDoc] = useState<KbDoc | null>(null);
-  const [loading, setLoading] = useState(true);
+  // 开关关闭时不要「加载中」首帧（effect 要等首帧后才跑）；开启时恢复原行为
+  const [loading, setLoading] = useState(KB_READ_ENABLED);
   const [error, setError] = useState<string | null>(null);
 
   // 初始态 loading=true，所以挂载首次加载不需要再置 true；手动刷新走 reload。
