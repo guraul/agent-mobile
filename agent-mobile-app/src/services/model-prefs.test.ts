@@ -1,4 +1,6 @@
 import { vi, describe, it, expect, beforeEach } from "vitest";
+
+import { getModelPref, setModelPref, loadModelPrefs } from "./model-prefs";
 const { store } = vi.hoisted(() => ({ store: new Map<string, string>() }));
 vi.mock("@react-native-async-storage/async-storage", () => ({
   default: {
@@ -9,8 +11,6 @@ vi.mock("@react-native-async-storage/async-storage", () => ({
   },
 }));
 beforeEach(() => store.clear());
-
-import { getModelPref, setModelPref, loadModelPrefs } from "./model-prefs";
 
 describe("model-prefs", () => {
   it("set/get 单 agent", async () => {

@@ -1,4 +1,7 @@
 import { vi, describe, it, expect, beforeEach } from "vitest";
+
+import { getRuntimeBaseUrl, setRuntimeBaseUrl, clearRuntimeBaseUrl } from "./bff-config";
+import { opencodeConfig, getBaseUrl } from "../config/opencode";
 const { store } = vi.hoisted(() => ({ store: new Map<string, string>() }));
 vi.mock("@react-native-async-storage/async-storage", () => ({
   default: {
@@ -8,9 +11,6 @@ vi.mock("@react-native-async-storage/async-storage", () => ({
   },
 }));
 beforeEach(() => store.clear());
-
-import { getRuntimeBaseUrl, setRuntimeBaseUrl, clearRuntimeBaseUrl } from "./bff-config";
-import { opencodeConfig, getBaseUrl } from "../config/opencode";
 
 describe("bff-config", () => {
   it("setRuntimeBaseUrl 持久化且 getRuntimeBaseUrl 读回", async () => {

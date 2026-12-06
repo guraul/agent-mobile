@@ -69,7 +69,7 @@ function isToolPart(part: OpenCodePart): part is OpenCodePart & {
   state?: {
     status?: string; title?: string; output?: string; metadata?: unknown; input?: unknown;
     /** v2 真机形状（2026-10-12 实测）：工具结果在 state.content[] 的 text part 里，不是 state.output */
-    content?: Array<{ type?: string; text?: string }>;
+    content?: { type?: string; text?: string }[];
   };
   input?: unknown;
 } {
@@ -84,7 +84,7 @@ function isReasoningPart(part: OpenCodePart): part is OpenCodePart & { type: "re
  * （2026-10-13 实测）。所有工具步与 memory_write 回执都走这里，否则输出面板/回执恒空（issue #83）。
  * 旧形状（`state.output` 是字符串）优先，保持 v1 兼容。
  */
-function toolResultText(state?: { output?: string; content?: Array<{ type?: string; text?: string }> }): string | undefined {
+function toolResultText(state?: { output?: string; content?: { type?: string; text?: string }[] }): string | undefined {
   if (typeof state?.output === "string" && state.output.trim()) return state.output;
   const parts = state?.content;
   if (!Array.isArray(parts)) return undefined;
