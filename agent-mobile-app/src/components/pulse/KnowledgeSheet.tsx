@@ -222,7 +222,7 @@ export function KnowledgeSheet({
               )}
             </View>
           ) : null}
-          {hits !== null && !configured ? (
+          {hits !== null && !configured && Boolean(query.trim()) ? (
             <Text variant="caption" color="muted" testID="knowledge-unconfigured">
               {t("pulse.knowledge.unconfigured")}
             </Text>

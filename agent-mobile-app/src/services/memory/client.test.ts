@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { buildMemoryGroups } from "./client";
 import type { MemoryProjection } from "./client";
 
@@ -84,4 +84,8 @@ describe("fetchKbDoc（2026-12-06 契约：知识库默认断开）", () => {
     const { fetchKbDoc } = await import("./client");
     await expect(fetchKbDoc("wiki/a.md")).rejects.toThrow("kb doc empty response");
   });
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });

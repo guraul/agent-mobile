@@ -5,19 +5,13 @@ import { ArrowLeft, RefreshCw } from "lucide-react-native";
 import { colors, spacing } from "@/theme";
 import { ScreenHeader, Text, Box, Button } from "@/components";
 import { loadToken } from "@/services/auth";
-import { fetchKbDoc } from "@/services/memory/client";
+import { fetchKbDoc, type KbDoc } from "@/services/memory/client";
 import { KB_READ_ENABLED } from "@/config/features";
 import { t, useLocale } from "@/i18n";
 
 // KB Document Reader（v0.1.1）：Memory → Knows → Search → Result → Document 的最后一环。
 // 只读（canonical = llm-wiki vault）；BFF /api/product/kb/doc/[...path] 受限读取（vault 内 + .md + 防 traversal）。
 
-interface KbDoc {
-  title: string;
-  content: string;
-  updatedAt: number;
-  ref: string;
-}
 
 export default function KbDocScreen() {
   const router = useRouter();
@@ -47,6 +41,8 @@ export default function KbDocScreen() {
         setError(null);
       })
       .catch((e: unknown) => {
+        // 真异常要能盖掉上一次的「未启用」，否则错误被空态遮蔽
+        setVaultOff(false);
         setError(e instanceof Error ? e.message : String(e));
       })
       .finally(() => {
