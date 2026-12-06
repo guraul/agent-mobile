@@ -333,7 +333,7 @@ SSE 事件 → 更新 refs 后 recompute：
 - **打开时行为不变**：A2「最近的决定」、搜索 → preview → OPEN / ASK ABOUT THIS 全部照旧。
 - **接缝保留**：`services/memory/client.ts` 的 `listKbDecisions` / `searchKb` / `fetchKbDoc`、类型 `KbHit` 与 BFF `/api/product/kb/*` 都没删——重连只翻开关，不动调用方。
 - **Settings 入口不变**：`settings-knowledge` 行照常打开 sheet，只是内容换成空态；不新增路由、不改 tab、不占 Featured / Supporting / Noticed 预算。
-- 边界（读路径已断、写路径在 homebase、llm-wiki 里本仓产物 = 0）与重连步骤见 [KB_BOUNDARY.md](KB_BOUNDARY.md)。
+- 边界（读路径已断、写路径在 homebase、llm-wiki 里本仓产物 = 0）与重连步骤见 [KB_BOUNDARY.md](../KB_BOUNDARY.md)。
 
 ## 修改本模块的注意事项
 
@@ -346,5 +346,5 @@ SSE 事件 → 更新 refs 后 recompute：
 - **MARKET 行数据源（Phase 10）**：`useL1.funds` 来自 `/api/product/l1`（L1 presentation），勿在前端硬编码基金列表；无活跃基金 / 市场关闭 / 数据源失败时 BFF 返回空（index 只在有 funds 时 push market 桶，区块不渲染）。
 - **trade-alert 已退役**（Phase 7）：needs-you 语义只在 Attention store；行情只走 L1（无 obligation、无 badge）。
 - **勿在 Pulse 上放聊天宿主**：Pulse 唯一输入 affordance 是 ConversationEntry，且它**不是 TextInput**（整个胶囊与圆钮只是进 Talk 的 Pressable），真实输入只在 `/talk` 渲染 ProjectChatZ。
-- **知识库读取断开靠开关，不靠删代码**（#264）：`KB_READ_ENABLED=false` 时只短路 UI 与取数，`services/memory/client.ts` 的 KB 客户端与 BFF 端点一律保留；重连只翻 `EXPO_PUBLIC_KB_READ_ENABLED` 并重新构建，禁止顺手删调用方或类型（见 [KB_BOUNDARY.md](KB_BOUNDARY.md)）。
+- **知识库读取断开靠开关，不靠删代码**（#264）：`KB_READ_ENABLED=false` 时只短路 UI 与取数，`services/memory/client.ts` 的 KB 客户端与 BFF 端点一律保留；重连只翻 `EXPO_PUBLIC_KB_READ_ENABLED` 并重新构建，禁止顺手删调用方或类型（见 [KB_BOUNDARY.md](../KB_BOUNDARY.md)）。
 - 单测：`src/services/project-status.test.ts`（9 例）。

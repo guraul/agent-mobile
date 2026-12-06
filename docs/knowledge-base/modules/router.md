@@ -103,7 +103,7 @@ Settings / Memory / Knowledge 检索以 contextual sheet 呈现（不再是 tab 
 
 - 开关唯一来源：`agent-mobile-app/src/config/features.ts` 的 `KB_READ_ENABLED`（只有字符串 `"true"` 算开，默认关闭；构建期内联，改值要重新打包，不是线上热开关）。
 - 手动刷新（`/kb/doc` 的 `RefreshCw` → `reload()`）在关闭态同样空转，不会绕过开关。
-- 重连 = 设 `EXPO_PUBLIC_KB_READ_ENABLED=true` 重新构建；调用方、route params、e2e 一律不动。边界与盘点见 [KB_BOUNDARY.md](KB_BOUNDARY.md)。
+- 重连 = 设 `EXPO_PUBLIC_KB_READ_ENABLED=true` 重新构建；调用方、route params、e2e 一律不动。边界与盘点见 [KB_BOUNDARY.md](../KB_BOUNDARY.md)。
 
 ## 对外暴露的接口/导出
 

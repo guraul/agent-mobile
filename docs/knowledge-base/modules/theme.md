@@ -60,7 +60,7 @@ pulseB 浅色皮肤（`docs/newdesign/html/pulseB*.html`）迁移引入**新旧�
 | `app/kb/doc.tsx`（`testID=kb-doc-disabled`） | `Box padding="sm" backgroundColor="surface.1" rounded="md"` + `Text variant="caption" color="muted"`——与既有 `kb-doc-error` 卡同一套 |
 
 - 文案走 i18n（`pulse.knowledge.disabled.title` / `.body`，en + zh），**不进 token 层**；见 [modules/components.md](components.md) 的 i18n 节。
-- 因此本次**没有**改 `colors.ts` / `light.ts` / `companion/**`，也没有产生新的语义色或发光元素；开关与边界见 [KB_BOUNDARY.md](KB_BOUNDARY.md)。
+- 因此本次**没有**改 `colors.ts` / `light.ts` / `companion/**`，也没有产生新的语义色或发光元素；开关与边界见 [KB_BOUNDARY.md](../KB_BOUNDARY.md)。
 
 ## 对外暴露的接口/导出
 
