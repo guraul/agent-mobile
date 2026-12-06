@@ -41,9 +41,9 @@
 | `/api/product/assignment-proposals/:id/{confirm,reject}` | POST | `{}` | activation moment / 拒绝（重复/已终态 → 409；Pulse Suggested 的 Confirm/Reject 调用此入口） | Bearer JWT |
 | `/api/product/memory` | GET/POST | includeDeprecated?；POST=405 | Memory 投影（canonical=memx） | Bearer JWT |
 | `/api/product/memory/:id` | GET/DELETE | DELETE=`{reason?}` | 详情 / Forget（.trash 或弃用标记） | Bearer JWT |
-| `/api/product/kb/search` | GET | `q, limit?` | vault 全文检索（rg） | Bearer JWT |
-| `/api/product/kb/doc/<ref>` | GET | vault-relative ref | 受限文档读取（v0.1.1 起 mobile KB 阅读屏消费） | Bearer JWT |
-| `/api/product/kb/raw-ideas` | POST | `{title,content,source,sourceRef?}` | Raw Idea → vault（保存≠执行） | Bearer JWT |
+| `/api/product/kb/search` | GET | `q, limit?` | vault 全文检索（rg）。**默认断开**：`KB_VAULT_READ_ENABLED` 未开时返回 `{configured:false,hits:[]}`（不是错误，App 显示「未启用」空态） | Bearer JWT |
+| `/api/product/kb/doc/<ref>` | GET | vault-relative ref | 受限文档读取（v0.1.1 起 mobile KB 阅读屏消费）。默认断开时 → `{configured:false,item:null}` | Bearer JWT |
+| `/api/product/kb/raw-ideas` | POST | — | **已停用**（homebase #206）：idea 改存 homebase `ideas` 表，本端点返回 **410** `{code:"ideas_moved",to:"/api/product/ideas"}` | Bearer JWT |
 | `/api/product/external/ics-sources` | GET/POST | POST `{url,label?}`（https + `.ics`/`ical`，服务端复核） | `{items}`（url 打码，不含原始凭据）/ `{item}`（201） | Bearer JWT |
 | `/api/product/external/ics-sources/:id` | DELETE | — | 删源并级联删缓存事件（`{ok,deleted,events}`；不存在 → 404 `not_found`） | Bearer JWT |
 

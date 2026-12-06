@@ -1,6 +1,8 @@
 # 知识库边界与 llm-wiki 断开（2026-12-05）
 
-> 状态：**读路径已断开**（App 侧开关默认关闭）；写路径待 homebase 侧改动，复查项见 homebase #205。
+> 状态（2026-12-06 更新）：**读写双双已断**。
+> - 写：homebase #206/#208 已上线，旧端点全部 410，idea 改存 homebase `ideas` 表（复查已核销：#205）。
+> - 读：homebase `KB_VAULT_READ_ENABLED` 默认 false；App 侧 `KB_READ_ENABLED` 也默认 false（两道闸独立）。
 
 ## 1. 这几条边界是拍板过的
 
@@ -28,20 +30,28 @@ export const KB_READ_ENABLED = parseKbReadFlag(process.env.EXPO_PUBLIC_KB_READ_E
 |---|---|
 | `components/pulse/KnowledgeSheet.tsx` | 显示「知识库已暂停」空态；**不发起** `listKbDecisions` / `searchKb` |
 | `app/kb/doc.tsx` | 显示空态；**不发起** `fetchKbDoc` |
-| `services/memory/client.ts` | **原样保留**（`searchKb` / `listKbDecisions` / `fetchKbDoc` / `KbHit` 都没删） |
+| `services/memory/client.ts` | **原样保留**（`searchKb` / `listKbDecisions` / `fetchKbDoc` / `KbHit` 都没删）；`fetchKbDoc` 已按 2026-12-06 契约返回 `{configured,item}`，未启用不再抛错 |
 | BFF `/api/product/kb/*` | 未改动（读端点仍在，App 只是不调） |
 
 重连只需设置 `EXPO_PUBLIC_KB_READ_ENABLED=true` 重新构建；不需要改任何调用方。
 
 **注意**：这是构建期内联的变量，改值必须重新打包，不是线上热开关。
 
-## 3. 写路径（不在本仓）
+## 3. 写路径（不在本仓，已断）
 
-`POST /api/product/kb/raw-ideas` → `packages/web/lib/product/kb-adapter.ts` 的 `saveRawIdea()`
-→ 直接写 `<LLM_WIKI_VAULT>/raw/inbox/*.md`（companion 的 `idea_save` 走这条）。
+2026-12-06 homebase 上线解耦（#206 / #208）：
 
-本仓 App 侧**没有**任何 KB 写调用（`grep raw-ideas|saveRawIdea src/` 为空），所以 App 端无需改动。
-写路径的关闭由 homebase 侧负责，**复查清单在 homebase #205**。
+| 端点 | 现状 |
+|---|---|
+| `POST /api/internal/raw-ideas` | **410** |
+| `GET /api/internal/kb-inbox` | **410** |
+| `POST /api/internal/decisions` | **410** |
+| `POST /api/product/kb/raw-ideas` | **410**（body 带 `to:/api/product/ideas`） |
+| `GET/POST /api/product/ideas` | 新的想法落点（homebase `ideas` 表） |
+
+`kb-adapter.ts` 已无任何写函数（只剩 `searchVault` / `listDecisions` / `readVaultDoc`），`saveRawIdea` 无调用点。
+本仓 App 侧本来就**没有** KB 写调用（`grep raw-ideas|saveRawIdea src/` 为空）。
+生产复查证据：homebase #205（已关闭）。llm-wiki 的 `raw/inbox/` 无新文件、12 月后零修改。
 
 ## 4. 盘点结果：llm-wiki 里 agent-mobile 的产物 = 0
 
@@ -66,6 +76,16 @@ export const KB_READ_ENABLED = parseKbReadFlag(process.env.EXPO_PUBLIC_KB_READ_E
 | 个人/技术知识 | **留在 llm-wiki** | 不迁、不动 |
 
 迁移动作一律先「盘点 → 备份 → 验收 → 迁/删」，不直接搬文件。
+
+## 4.5 两道闸的区别（别搞混）
+
+| 闸 | 在哪 | 关掉时看到什么 |
+|---|---|---|
+| `KB_READ_ENABLED` | App 打包时内联（`EXPO_PUBLIC_KB_READ_ENABLED`） | 「知识库已暂停」——**请求根本不发** |
+| `KB_VAULT_READ_ENABLED` | homebase 进程环境 | 「知识库暂未启用」——**请求发了，返回 `configured:false`** |
+
+两者独立：只开 App 闸、homebase 闸仍关 → 走 `configured:false` 空态（PR #268 已适配）。
+重连必须先开 homebase 闸（否则 App 只能看到「未启用」），再开 App 闸。
 
 ## 5. 与 llm-wiki 的关系现状
 

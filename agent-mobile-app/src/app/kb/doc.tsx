@@ -27,11 +27,10 @@ export default function KbDocScreen() {
   // 初始态 loading=true，所以挂载首次加载不需要再置 true；手动刷新走 reload。
   // 取数后用 promise 回调落地 state（effect 同步段不碰 setter）。
   const load = useCallback(() => {
-    // 开关关闭时不发起任何读取（2026-12-05：先断开 llm-wiki 读取）
-    if (!KB_READ_ENABLED) {
-      setLoading(false);
-      return Promise.resolve();
-    }
+    // 开关关闭时不发起任何读取（2026-12-05：先断开 llm-wiki 读取）。
+    // 这里不 setState：本函数会在 effect 同步段被调用，同步改状态会触发级联渲染；
+    // 关闭态 loading 初值本来就是 false（useState(KB_READ_ENABLED)），刷新路径在 reload 里收尾。
+    if (!KB_READ_ENABLED) return Promise.resolve();
     if (!ref) return Promise.resolve();
     return loadToken()
       .then(() => fetchKbDoc(ref))
@@ -51,6 +50,7 @@ export default function KbDocScreen() {
   }, [ref]);
 
   const reload = useCallback(async () => {
+    if (!KB_READ_ENABLED) return;
     setLoading(true);
     await load();
   }, [load]);
