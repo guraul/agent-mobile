@@ -98,16 +98,36 @@ export async function listKbDecisions(): Promise<{ configured: boolean; items: K
   return (await res.json()) as { configured: boolean; items: KbDecisionItem[] };
 }
 
-/** KB 文档阅读（v0.1.1）：按 ref 读 vault 全文（BFF 受限读取：vault 内 + .md + 防 traversal）。 */
-export async function fetchKbDoc(ref: string): Promise<{ title: string; content: string; updatedAt: number; ref: string }> {
+export interface KbDoc {
+  title: string;
+  content: string;
+  updatedAt: number;
+  ref: string;
+}
+
+export interface KbDocResult {
+  /** false = 知识库当前未启用（homebase KB_VAULT_READ_ENABLED=false）——不是错误。 */
+  configured: boolean;
+  item: KbDoc | null;
+}
+
+/**
+ * KB 文档阅读（v0.1.1）：按 ref 读 vault 全文（BFF 受限读取：vault 内 + .md + 防 traversal）。
+ *
+ * 2026-12-06 契约变化：知识库默认断开时 BFF 返回 `{configured:false, item:null}`。
+ * 这**不是错误**，所以不再抛 `kb doc empty response`——调用方按 `configured` 显示「未启用」空态。
+ */
+export async function fetchKbDoc(ref: string): Promise<KbDocResult> {
   const res = await fetch(`${getBaseUrl()}/api/product/kb/doc/${ref.split("/").map(encodeURIComponent).join("/")}`, {
     headers: authHeaders(),
   });
   await ensureAuth(res);
-  const body = (await res.json()) as { item?: { title: string; content: string; updatedAt: number; ref: string }; error?: string };
+  const body = (await res.json()) as { configured?: boolean; item?: KbDoc | null; error?: string };
   if (!res.ok) throw new Error(body.error ?? `kb doc failed: ${res.status}`);
+  const configured = body.configured !== false;
+  if (!configured) return { configured: false, item: null };
   if (!body.item) throw new Error("kb doc empty response");
-  return body.item;
+  return { configured: true, item: body.item };
 }
 
 // ── 分组/展示纯函数（可测）──

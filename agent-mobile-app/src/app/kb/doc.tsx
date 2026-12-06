@@ -5,36 +5,43 @@ import { ArrowLeft, RefreshCw } from "lucide-react-native";
 import { colors, spacing } from "@/theme";
 import { ScreenHeader, Text, Box, Button } from "@/components";
 import { loadToken } from "@/services/auth";
-import { fetchKbDoc } from "@/services/memory/client";
+import { fetchKbDoc, type KbDoc } from "@/services/memory/client";
+import { KB_READ_ENABLED } from "@/config/features";
+import { t, useLocale } from "@/i18n";
 
 // KB Document Reader（v0.1.1）：Memory → Knows → Search → Result → Document 的最后一环。
 // 只读（canonical = llm-wiki vault）；BFF /api/product/kb/doc/[...path] 受限读取（vault 内 + .md + 防 traversal）。
 
-interface KbDoc {
-  title: string;
-  content: string;
-  updatedAt: number;
-  ref: string;
-}
 
 export default function KbDocScreen() {
   const router = useRouter();
   const { ref, title } = useLocalSearchParams<{ ref: string; title?: string }>();
+  useLocale();
   const [doc, setDoc] = useState<KbDoc | null>(null);
-  const [loading, setLoading] = useState(true);
+  // homebase 侧把知识库关掉时（configured:false）显示「未启用」，不是错误
+  const [vaultOff, setVaultOff] = useState(false);
+  // 开关关闭时不要「加载中」首帧（effect 要等首帧后才跑）；开启时恢复原行为
+  const [loading, setLoading] = useState(KB_READ_ENABLED);
   const [error, setError] = useState<string | null>(null);
 
   // 初始态 loading=true，所以挂载首次加载不需要再置 true；手动刷新走 reload。
   // 取数后用 promise 回调落地 state（effect 同步段不碰 setter）。
   const load = useCallback(() => {
+    // 开关关闭时不发起任何读取（2026-12-05：先断开 llm-wiki 读取）。
+    // 这里不 setState：本函数会在 effect 同步段被调用，同步改状态会触发级联渲染；
+    // 关闭态 loading 初值本来就是 false（useState(KB_READ_ENABLED)），刷新路径在 reload 里收尾。
+    if (!KB_READ_ENABLED) return Promise.resolve();
     if (!ref) return Promise.resolve();
     return loadToken()
       .then(() => fetchKbDoc(ref))
-      .then((d) => {
-        setDoc(d);
+      .then((res) => {
+        setVaultOff(!res.configured);
+        setDoc(res.item);
         setError(null);
       })
       .catch((e: unknown) => {
+        // 真异常要能盖掉上一次的「未启用」，否则错误被空态遮蔽
+        setVaultOff(false);
         setError(e instanceof Error ? e.message : String(e));
       })
       .finally(() => {
@@ -43,6 +50,7 @@ export default function KbDocScreen() {
   }, [ref]);
 
   const reload = useCallback(async () => {
+    if (!KB_READ_ENABLED) return;
     setLoading(true);
     await load();
   }, [load]);
@@ -62,7 +70,11 @@ export default function KbDocScreen() {
         testID="kb-doc-header"
       />
       <ScrollView style={s.scroll} contentContainerStyle={s.content}>
-        {error ? (
+        {!KB_READ_ENABLED || vaultOff ? (
+          <Box padding="sm" backgroundColor="surface.1" rounded="md" testID="kb-doc-disabled">
+            <Text variant="caption" color="muted">{t("pulse.knowledge.unconfigured")}</Text>
+          </Box>
+        ) : error ? (
           <Box padding="sm" backgroundColor="surface.1" rounded="md" testID="kb-doc-error">
             <Text variant="caption" color="error">{error}</Text>
           </Box>

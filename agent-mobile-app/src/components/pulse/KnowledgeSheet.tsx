@@ -7,6 +7,7 @@ import { Input } from "../primitives/Input";
 import { Text } from "../primitives/Text";
 import { Icon } from "../primitives/Icon";
 import { listKbDecisions, searchKb, type KbDecisionItem, type KbHit } from "../../services/memory/client";
+import { KB_READ_ENABLED } from "../../config/features";
 import { loadToken } from "../../services/auth";
 import { colors, radius, spacing } from "../../theme";
 import { t, useLocale } from "../../i18n";
@@ -72,11 +73,13 @@ export function KnowledgeSheet({
   }, []);
 
   useEffect(() => {
-    if (!visible) return;
+    // 开关关闭时不发任何请求（2026-12-05：先断开 llm-wiki 读取）
+    if (!visible || !KB_READ_ENABLED) return;
     loadDecisions();
   }, [visible, loadDecisions]);
 
   const runSearch = useCallback(async () => {
+    if (!KB_READ_ENABLED) return;
     const q = query.trim();
     if (!q) return;
     setLoading(true);
@@ -93,6 +96,17 @@ export function KnowledgeSheet({
       setLoading(false);
     }
   }, [query]);
+
+  if (!KB_READ_ENABLED) {
+    return (
+      <BottomSheet visible={visible} onClose={onClose} testID="knowledge-sheet">
+        <View style={{ gap: spacing.xxs }} testID="knowledge-disabled">
+          <Text variant="title" color="ink">{t("pulse.knowledge.disabled.title")}</Text>
+          <Text variant="caption" color="muted">{t("pulse.knowledge.disabled.body")}</Text>
+        </View>
+      </BottomSheet>
+    );
+  }
 
   return (
     <BottomSheet visible={visible} onClose={onClose} testID="knowledge-sheet">
@@ -153,6 +167,12 @@ export function KnowledgeSheet({
           {error ? <Text variant="caption" color="error">{error}</Text> : null}
 
           {/* 查询为空 → 最近的决定（A2，只读门面）；有查询时让位给搜索结果 */}
+          {/* 知识库未启用时，决策块不能显示成「没有决策」——要给明确的未启用提示 */}
+          {!query.trim() && decisions !== null && !decisionsConfigured ? (
+            <Text variant="caption" color="muted" testID="knowledge-decisions-unconfigured">
+              {t("pulse.knowledge.unconfigured")}
+            </Text>
+          ) : null}
           {!query.trim() && decisions !== null && decisionsConfigured ? (
             <View style={{ gap: spacing.xs }} testID="knowledge-decisions">
               <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" }}>
@@ -202,7 +222,7 @@ export function KnowledgeSheet({
               )}
             </View>
           ) : null}
-          {hits !== null && !configured ? (
+          {hits !== null && !configured && Boolean(query.trim()) ? (
             <Text variant="caption" color="muted" testID="knowledge-unconfigured">
               {t("pulse.knowledge.unconfigured")}
             </Text>

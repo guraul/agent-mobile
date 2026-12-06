@@ -1,7 +1,7 @@
 # modules/router.md —— 路由与应用壳
 
-> 最后更新: 2026-10-02 | commit: `68ef330`
-> 覆盖路径: `agent-mobile-app/src/app/**`, `agent-mobile-app/src/components/pulse/*Sheet.tsx`, `agent-mobile-app/src/services/conversation-kind.ts`, `agent-mobile-app/src/services/drawer-gesture.ts`, `agent-mobile-app/src/services/attention/talk.ts`, `agent-mobile-app/src/theme/**`
+> 最后更新: 2026-12-06 | commit: `7721f6c`
+> 覆盖路径: `agent-mobile-app/src/app/**`, `agent-mobile-app/src/components/pulse/*Sheet.tsx`, `agent-mobile-app/src/services/conversation-kind.ts`, `agent-mobile-app/src/services/drawer-gesture.ts`, `agent-mobile-app/src/services/attention/talk.ts`, `agent-mobile-app/src/theme/**`, `agent-mobile-app/src/config/features.ts`
 > 上一版：2026-09-21 `feat/companion-ui-migration`（Companion UI Migration：单表面导航，取消 4-tab）
 
 ## 模块职责
@@ -24,7 +24,7 @@ Settings / Memory / Knowledge 检索以 contextual sheet 呈现（不再是 tab 
 | `src/app/assignments.tsx` | `/assignments` | Responsibilities 列表（WATCHING 行 → FundSheet） |
 | `src/app/assignments/[id].tsx` | `/assignments/[id]` | Responsibility 详情 |
 | `src/app/attention/[id].tsx` | `/attention/[id]` | Attention 详情（evidence + 关联 assignment 只读投影） |
-| `src/app/kb/doc.tsx` | `/kb/doc` | KB 文档阅读屏（params ref/title） |
+| `src/app/kb/doc.tsx` | `/kb/doc` | KB 文档阅读屏（params ref/title）；**读开关 `KB_READ_ENABLED=false` 时不发 `fetchKbDoc`，改渲染 `kb-doc-disabled` 空态**（见下节） |
 | `src/app/memory.tsx` | `/memory` | **Redirect → `/`**（legacy 兼容，避免旧深链 404） |
 | `src/app/me.tsx` | `/me` | **Redirect → `/`**（legacy 兼容；配置能力迁入 SettingsSheet） |
 | `src/app/+not-found.tsx` | 404 | expo-router 自动生成（未列，由模板提供） |
@@ -92,6 +92,19 @@ Settings / Memory / Knowledge 检索以 contextual sheet 呈现（不再是 tab 
   离线/加载态 header 也带返回按钮（`talk-back`），不会把用户困在子页。
 - `/talk` 内部按会话 directory 运行时分流到 chat / chatcode 两壳，**不新增路由**（见上节）。
 
+## 知识库读取断开（2026-12-05，#264）对路由面的影响
+
+**路由表零变化**：没有新增 / 删除 / 重命名任何 route，`/kb/doc` 与 Settings → Knowledge 入口都照旧，改的只是这两个入口的**渲染与取数**。
+
+| 位置 | `KB_READ_ENABLED=false` 时 |
+|---|---|
+| `src/app/kb/doc.tsx`（`/kb/doc`） | `load()` 开头短路，**不发 `fetchKbDoc`**；主体渲染 `testID=kb-doc-disabled` 空态（`pulse.knowledge.disabled.body`）；`loading` 初值由 `true` 改成 `KB_READ_ENABLED`，因此关闭态**不会闪一帧「Loading…」**（`kb-doc-loading` 不出现），error 分支同样不出现 |
+| `components/pulse/KnowledgeSheet.tsx`（Settings → Knowledge sheet） | 整块短路成「知识库已暂停」（`testID=knowledge-disabled`），不发 `listKbDecisions` / `searchKb` |
+
+- 开关唯一来源：`agent-mobile-app/src/config/features.ts` 的 `KB_READ_ENABLED`（只有字符串 `"true"` 算开，默认关闭；构建期内联，改值要重新打包，不是线上热开关）。
+- 手动刷新（`/kb/doc` 的 `RefreshCw` → `reload()`）在关闭态同样空转，不会绕过开关。
+- 重连 = 设 `EXPO_PUBLIC_KB_READ_ENABLED=true` 重新构建；调用方、route params、e2e 一律不动。边界与盘点见 [KB_BOUNDARY.md](../KB_BOUNDARY.md)。
+
 ## 对外暴露的接口/导出
 
 - 无程序化导出；仅默认导出布局组件。
@@ -114,3 +127,5 @@ Settings / Memory / Knowledge 检索以 contextual sheet 呈现（不再是 tab 
   route params 兼容性与 e2e 基线。新增聊天形态一律在 `ProjectChatZ`/`ChatPanelZ` 内按 `kind` 分支。
 - **勿把 `resolveConversationKind` 的判据搬到跳转前**：`directory` 是 session 属性，Pulse 侧拿不到；
   前置判据会导致裸进入（无 directory）永远进不了 chatcode。
+- **勿用删路由 / 拦截导航的方式实现知识库断开**：断开只在 `kb/doc.tsx` 与 `KnowledgeSheet` 内部短路取数与渲染
+  （#264，开关 `src/config/features.ts`），路由与 route params 必须保持原样，否则重连要改回导航层。

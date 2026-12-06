@@ -1,7 +1,7 @@
 # modules/theme.md —— 设计 Token（暗色主题 + 浅色 light 命名空间）
 
-> 最后更新: 2026-09-28 | commit: `68ef330`
-> 覆盖路径: `agent-mobile-app/src/theme/**`, `agent-mobile-app/src/theme/companion/**`, `agent-mobile-app/src/components/pulse/**`
+> 最后更新: 2026-12-06 | commit: `7721f6c`
+> 覆盖路径: `agent-mobile-app/src/theme/**`, `agent-mobile-app/src/theme/companion/**`, `agent-mobile-app/src/components/pulse/**`, `agent-mobile-app/src/app/kb/doc.tsx`
 
 ## ⚠️ 浅色 light 命名空间（2026-09-28，RN 迁移 epic #7 已完成 pulse 族/attention/登录）
 
@@ -49,6 +49,18 @@ pulseB 浅色皮肤（`docs/newdesign/html/pulseB*.html`）迁移引入**新旧�
 
 **语义色与强调色解耦**：accent 改为紫罗兰后，`status.*`（attention/success/error/warning）保持原值不动——
 语义状态色不是品牌色，不随 accent 迁移（PRODUCTION_UI_MIGRATION_MAPPING §23）。
+
+## 事实登记（2026-12-05）：知识库断开空态零新增 token（#264）
+
+`KB_READ_ENABLED=false` 的两处空态**全部复用既有 token，`src/theme/**` 与 `src/theme/companion/**` 本次零改动**（无新增颜色 / 字号 / 间距 / 圆角，`light.test.ts` 快照不受影响）：
+
+| 位置 | 用到的既有 token |
+|---|---|
+| `components/pulse/KnowledgeSheet.tsx`（`testID=knowledge-disabled`） | 暗色 legacy `theme`：`Text variant="title"` + `color="ink"`、`Text variant="caption"` + `color="muted"`、`spacing.xxs`；容器仍是 `navigation/BottomSheet`（未迁 LightSheet，与该 sheet 其余形态一致） |
+| `app/kb/doc.tsx`（`testID=kb-doc-disabled`） | `Box padding="sm" backgroundColor="surface.1" rounded="md"` + `Text variant="caption" color="muted"`——与既有 `kb-doc-error` 卡同一套 |
+
+- 文案走 i18n（`pulse.knowledge.disabled.title` / `.body`，en + zh），**不进 token 层**；见 [modules/components.md](components.md) 的 i18n 节。
+- 因此本次**没有**改 `colors.ts` / `light.ts` / `companion/**`，也没有产生新的语义色或发光元素；开关与边界见 [KB_BOUNDARY.md](../KB_BOUNDARY.md)。
 
 ## 对外暴露的接口/导出
 
