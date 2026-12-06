@@ -1,10 +1,11 @@
 # modules/pulse-stream.md —— Pulse 根界面（AI 伴侣 briefing 单表面）
 
-> 最后更新: 2026-11-10 | commit: `68ef330`
-> 覆盖路径: `agent-mobile-app/src/app/index.tsx`, `agent-mobile-app/src/components/pulse/**`, `agent-mobile-app/src/hooks/**`, `agent-mobile-app/src/services/agency/**`, `agent-mobile-app/src/services/activity/**`
+> 最后更新: 2026-12-06 | commit: `7721f6c`
+> 覆盖路径: `agent-mobile-app/src/app/index.tsx`, `agent-mobile-app/src/components/pulse/**`, `agent-mobile-app/src/hooks/**`, `agent-mobile-app/src/services/agency/**`, `agent-mobile-app/src/services/activity/**`, `agent-mobile-app/src/config/features.ts`
 > 2026-10-29：补 Noticed 两类（observation / retry-report）/ TodayDigest / Settings 三入口事实登记，见下方「事实登记（2026-10-29）」。
 > 2026-10-29：market 同类合并（#140，呈现层）——见下方「事实登记（2026-10-29）· market 同域提醒合并」。
 > 2026-11-05：知识 sheet 空查询态「最近的决定」（A2，PR #208）、续接块相对时间（B1+，PR #209）——见下方「事实登记（2026-11-05）」。
+> 2026-12-05：知识库读取断开（#264），KnowledgeSheet 关闭态空态——见下方「事实登记（2026-12-05）」。
 
 ## 当前形态（2026-09-28 浅色 Companion，PR #16-#23）
 
@@ -143,7 +144,7 @@ Pulse 根界面（唯一表面）：问候 + AI 在场状态 + **AI briefing 组
 | `agent-mobile-app/src/components/pulse/SettingsSheet.tsx` | Settings：Responsibilities(只读投影列表 + `/assignments` 管理入口；同区块另有 What I've been doing / How we work together 两行) / Connection(+Advanced，BFF 地址探测与覆盖) / External sources(Calendar 行：未连/首条 label·打码 URL/n 个) / Preferences(按 agent model 偏好+嵌套 picker，过滤 deepseek、排除 openrouter/siliconflow-cn) / What I remember / Knowledge / Logout |
 | `agent-mobile-app/src/components/pulse/CalendarSheet.tsx` | Calendar（ICS 只读订阅，issue #153 切片 3b）：源列表（打码 URL + `Trash2` 删除，`showAlert` 二次确认）、底部输入框加源（前端 https + `.ics` 基本校验）、错误只占一行（`calendar-error`，不弹窗）；增删后回调 Settings 行刷新摘要 |
 | `agent-mobile-app/src/components/pulse/MemorySheet.tsx` | What I remember（memx projection 只读 + Forget；capability 不是 destination） |
-| `agent-mobile-app/src/components/pulse/KnowledgeSheet.tsx` | KB 检索 → preview → OPEN(`/kb/doc`) / ASK ABOUT THIS(Talk 带上下文) |
+| `agent-mobile-app/src/components/pulse/KnowledgeSheet.tsx` | KB 检索 → preview → OPEN(`/kb/doc`) / ASK ABOUT THIS(Talk 带上下文)。**读开关关闭时（`KB_READ_ENABLED=false`）整 sheet 短路成「知识库已暂停」空态**（`testID=knowledge-disabled`，外层仍是 `knowledge-sheet`），不渲染搜索框/决定列表，不发 `listKbDecisions` / `searchKb` |
 | `agent-mobile-app/src/components/pulse/BoundariesSheet.tsx` | How we work together（Settings 入口）：三层自主边界（Acts, then tells you / Asks first / Never）；层名用 `StatusPill`，逐条「标题 + 当前实际行为」。**唯一可调项** = Acts 层的 Nightly retry（`Switch`，进 sheet 读 `GET /api/scheduler/jobs`，切换乐观更新、失败回滚 + `showAlert`）；其余条目只读 |
 | `agent-mobile-app/src/services/agency/boundaries.ts` | 自主边界**唯一事实源**（`BOUNDARY_TIERS`：三层 + 条目 i18n key + tone）。⚠️ 边界变更必须同步此文件；UI 只渲染、不复制内容 |
 | `agent-mobile-app/src/services/agency/scheduler-toggle.ts` | Nightly retry 开关的 BFF 客户端：`fetchNightlyRetryEnabled`（jobs 里取 `nightly-retry.enabled`）、`setNightlyRetryEnabled`（`POST /api/scheduler/nightly-retry/start\|stop`）、`toggleNightlyRetry`（乐观更新 + 失败回滚）。只碰这一个 job |
@@ -325,6 +326,15 @@ SSE 事件 → 更新 refs 后 recompute：
 - i18n：`pulse.continue.when.today` / `.yesterday` / `.days` / `.weeks`（`_one`/`_other` 复数；基名与 `_one`/`_other` 必须同时存在于 en 与 zh，`MessageDict` 类型强制）。
 - 明确不做：不拉会话最后一条消息、不做「上次聊到哪」的 LLM 摘要（PM §25 默认 Resume）、不改续接标记数据结构。
 
+### 事实登记（2026-12-05）：KnowledgeSheet 知识库读取断开（#264）
+
+- **开关**：`agent-mobile-app/src/config/features.ts` 的 `KB_READ_ENABLED = parseKbReadFlag(process.env.EXPO_PUBLIC_KB_READ_ENABLED)`——只有字符串 `"true"` 算开，未设置 / `1` / `TRUE` / 空串一律关闭（`parseKbReadFlag` 有单测 `src/config/features.test.ts`）。**默认关闭**；这是构建期内联的变量，改值必须重新打包，不是线上热开关。
+- **关闭时 sheet 的行为**：`KnowledgeSheet` 在取数前直接返回一个只含两行文案的 `BottomSheet`（`testID=knowledge-disabled`，外层 `knowledge-sheet` 不变），渲染 `pulse.knowledge.disabled.title` / `.body`；`loadDecisions` 的 effect 与 `runSearch` 开头都短路——**不发起任何 `/api/product/kb/*` 请求**，搜索框、最近的决定、预览都不渲染。
+- **打开时行为不变**：A2「最近的决定」、搜索 → preview → OPEN / ASK ABOUT THIS 全部照旧。
+- **接缝保留**：`services/memory/client.ts` 的 `listKbDecisions` / `searchKb` / `fetchKbDoc`、类型 `KbHit` 与 BFF `/api/product/kb/*` 都没删——重连只翻开关，不动调用方。
+- **Settings 入口不变**：`settings-knowledge` 行照常打开 sheet，只是内容换成空态；不新增路由、不改 tab、不占 Featured / Supporting / Noticed 预算。
+- 边界（读路径已断、写路径在 homebase、llm-wiki 里本仓产物 = 0）与重连步骤见 [KB_BOUNDARY.md](KB_BOUNDARY.md)。
+
 ## 修改本模块的注意事项
 
 - **预算是硬约束**：Featured ≤1 / Supporting ≤4 / Noticed ≤5；超出必须走「More」/「See All」sheet，不要在根界面堆列表。
@@ -336,4 +346,5 @@ SSE 事件 → 更新 refs 后 recompute：
 - **MARKET 行数据源（Phase 10）**：`useL1.funds` 来自 `/api/product/l1`（L1 presentation），勿在前端硬编码基金列表；无活跃基金 / 市场关闭 / 数据源失败时 BFF 返回空（index 只在有 funds 时 push market 桶，区块不渲染）。
 - **trade-alert 已退役**（Phase 7）：needs-you 语义只在 Attention store；行情只走 L1（无 obligation、无 badge）。
 - **勿在 Pulse 上放聊天宿主**：Pulse 唯一输入 affordance 是 ConversationEntry，且它**不是 TextInput**（整个胶囊与圆钮只是进 Talk 的 Pressable），真实输入只在 `/talk` 渲染 ProjectChatZ。
+- **知识库读取断开靠开关，不靠删代码**（#264）：`KB_READ_ENABLED=false` 时只短路 UI 与取数，`services/memory/client.ts` 的 KB 客户端与 BFF 端点一律保留；重连只翻 `EXPO_PUBLIC_KB_READ_ENABLED` 并重新构建，禁止顺手删调用方或类型（见 [KB_BOUNDARY.md](KB_BOUNDARY.md)）。
 - 单测：`src/services/project-status.test.ts`（9 例）。
