@@ -8,12 +8,12 @@ import {
   type L1Statement,
   type L1MarketEstimateData,
 } from "@/services/l1";
+import { tokenHeader, loadToken } from "@/services/auth";
 
 /** kind 是否属于持久报告（从单一集合派生，新增 kind 只改 `services/l1.ts`）。 */
 const PERSISTENT = new Set<string>(PERSISTENT_L1_KINDS);
 /** 「提醒」列表接受的 kind = 持久报告 ∪ observation/calendar。 */
 const NOTICED = new Set<string>([...PERSISTENT_L1_KINDS, ...NOTICED_ONLY_L1_KINDS]);
-import { tokenHeader, loadToken } from "@/services/auth";
 
 export interface UseL1Result {
   /** 当前生效 L1 statements（无 lifecycle；L1 ≠ Attention） */

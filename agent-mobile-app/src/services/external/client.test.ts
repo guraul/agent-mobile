@@ -1,11 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const { unauthorized } = vi.hoisted(() => ({ unauthorized: vi.fn() }));
-vi.mock("../auth", () => ({
-  tokenHeader: () => ({ Authorization: "Bearer t" }),
-  handleUnauthorized: unauthorized,
-}));
-
 import {
   checkIcsUrl,
   createIcsSource,
@@ -13,6 +7,12 @@ import {
   fetchIcsSources,
   type IcsSourceItem,
 } from "./client";
+
+const { unauthorized } = vi.hoisted(() => ({ unauthorized: vi.fn() }));
+vi.mock("../auth", () => ({
+  tokenHeader: () => ({ Authorization: "Bearer t" }),
+  handleUnauthorized: unauthorized,
+}));
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {

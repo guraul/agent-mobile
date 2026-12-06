@@ -1,4 +1,6 @@
 import { vi, describe, it, expect, beforeEach } from "vitest";
+
+import { setUsername, getUsername, clearUsername } from "./auth";
 const { store } = vi.hoisted(() => ({ store: new Map<string, string>() }));
 vi.mock("@react-native-async-storage/async-storage", () => ({
   default: {
@@ -8,8 +10,6 @@ vi.mock("@react-native-async-storage/async-storage", () => ({
   },
 }));
 beforeEach(() => store.clear());
-
-import { setUsername, getUsername, clearUsername } from "./auth";
 
 describe("username 持久化", () => {
   it("setUsername 存 getUsername 读回", async () => {

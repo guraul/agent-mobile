@@ -81,7 +81,7 @@ describe("timeToCron", () => {
 
 describe("command shape coverage", () => {
   it("所有命令 kind 有对应执行分支（类型完整性哨兵）", () => {
-    const kinds: Array<AssignmentCommand["kind"]> = ["fund", "remind", "confirm", "reject", "revoke", "repair", "compensate", "list"];
+    const kinds: AssignmentCommand["kind"][] = ["fund", "remind", "confirm", "reject", "revoke", "repair", "compensate", "list"];
     expect(new Set(kinds).size).toBe(8);
   });
 });

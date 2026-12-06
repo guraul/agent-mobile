@@ -145,7 +145,7 @@ export interface V2Message {
     state?: {
       status?: string; input?: unknown; output?: unknown; title?: string; metadata?: Record<string, unknown>;
       /** v2 真机：工具结果在 content[] 的 text part（不是 output） */
-      content?: Array<{ type?: string; text?: string }>;
+      content?: { type?: string; text?: string }[];
     };
   }[];
   // prompt 响应里的用户消息用 payload 携带文本（无 content 数组）

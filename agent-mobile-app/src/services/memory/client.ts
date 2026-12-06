@@ -30,7 +30,7 @@ export interface ProjectMemoryItem {
 
 export interface MemoryProjection {
   user: UserMemoryItem[];
-  projects: Array<{ slug: string; entries: ProjectMemoryItem[] }>;
+  projects: { slug: string; entries: ProjectMemoryItem[] }[];
   source: string;
 }
 
@@ -135,7 +135,7 @@ export async function fetchKbDoc(ref: string): Promise<KbDocResult> {
 export interface MemoryGroup {
   key: string;
   label: string;
-  items: Array<{ id: string; title: string; detail: string; updatedAtLabel: string; source: string }>;
+  items: { id: string; title: string; detail: string; updatedAtLabel: string; source: string }[];
 }
 
 export function buildMemoryGroups(projection: MemoryProjection): MemoryGroup[] {
