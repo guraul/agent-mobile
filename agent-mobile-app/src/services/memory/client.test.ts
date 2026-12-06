@@ -8,6 +8,8 @@ vi.mock("../../config/opencode", () => ({ getBaseUrl: () => "http://test" }));
 vi.mock("../auth", () => ({
   tokenHeader: () => ({ Authorization: "Bearer test" }),
   handleUnauthorized: vi.fn(),
+  authHeaders: () => ({ Authorization: "Bearer test" }),
+  ensureAuth: async () => undefined,
 }));
 
 beforeEach(() => {
@@ -56,5 +58,30 @@ describe("buildMemoryGroups", () => {
 
   it("空投影 → 无分组（不渲染空 UI 段）", () => {
     expect(buildMemoryGroups({ source: "opencode-memx", user: [], projects: [] })).toEqual([]);
+  });
+});
+
+describe("fetchKbDoc（2026-12-06 契约：知识库默认断开）", () => {
+  const mockFetch = (body: unknown, ok = true) => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok, status: ok ? 200 : 500, json: async () => body })));
+  };
+
+  it("configured:false + item:null → 返回未启用，不抛错", async () => {
+    mockFetch({ configured: false, item: null });
+    const { fetchKbDoc } = await import("./client");
+    await expect(fetchKbDoc("wiki/a.md")).resolves.toEqual({ configured: false, item: null });
+  });
+
+  it("configured 缺省 + 有 item → 视为启用并返回文档", async () => {
+    const item = { title: "T", content: "C", updatedAt: 1, ref: "wiki/a.md" };
+    mockFetch({ item });
+    const { fetchKbDoc } = await import("./client");
+    await expect(fetchKbDoc("wiki/a.md")).resolves.toEqual({ configured: true, item });
+  });
+
+  it("configured:true 但没有 item → 仍然抛错（真异常）", async () => {
+    mockFetch({ configured: true, item: null });
+    const { fetchKbDoc } = await import("./client");
+    await expect(fetchKbDoc("wiki/a.md")).rejects.toThrow("kb doc empty response");
   });
 });

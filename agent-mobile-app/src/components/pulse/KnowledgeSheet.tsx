@@ -167,6 +167,12 @@ export function KnowledgeSheet({
           {error ? <Text variant="caption" color="error">{error}</Text> : null}
 
           {/* 查询为空 → 最近的决定（A2，只读门面）；有查询时让位给搜索结果 */}
+          {/* 知识库未启用时，决策块不能显示成「没有决策」——要给明确的未启用提示 */}
+          {!query.trim() && decisions !== null && !decisionsConfigured ? (
+            <Text variant="caption" color="muted" testID="knowledge-decisions-unconfigured">
+              {t("pulse.knowledge.unconfigured")}
+            </Text>
+          ) : null}
           {!query.trim() && decisions !== null && decisionsConfigured ? (
             <View style={{ gap: spacing.xs }} testID="knowledge-decisions">
               <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" }}>
