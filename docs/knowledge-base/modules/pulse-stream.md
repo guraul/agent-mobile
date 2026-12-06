@@ -199,8 +199,8 @@ View root（#0B0A12 + companion backgroundGradient + 顶部紫光 topGlow）
 
 ### 事实登记（2026-11-05）：Noticed 新增 `inbox-nudge`（收件箱整理提醒）
 
-- **来源**：homebase `inbox-nudge` 调度任务（每天 09:00 Asia/Shanghai）——llm-wiki 的 `raw/inbox/` 顶层还有未整理的想法/决策时，写一条 `agent_reports`（`kind="inbox-nudge"`，TTL 24h），文案由 BFF 生成（「有 N 条想法/决策待整理，要我编进知识库吗？」），App 原样透传、不拼句。
-- **口径**：只数 `raw/inbox/*.md` 顶层文件（`skipped/` 子目录 = 已处理，不计）；同日已有同 kind 报告就不重复产；**只提醒不编译**（PM §27/§29：保存 ≠ 执行）。
+- **来源**：homebase `inbox-nudge` 调度任务（每天 09:00 Asia/Shanghai）——**2026-12-06 改口径**：不再扫 llm-wiki 的 `raw/inbox/`，改数 homebase `ideas` 表里待整理条数，文案变为「有 N 条想法待整理」，App 原样透传、不拼句。
+- **口径**：数 homebase `ideas` 表（`raw/inbox/` 已不参与）；同日已有同 kind 报告就不重复产；**只提醒不编译**（PM §27/§29：保存 ≠ 执行）。
 - **App 登记两处**（缺一处报告就隐形）：`services/l1.ts` 的 `L1Kind` 加 `"inbox-nudge"`；`hooks/useL1.ts` 的 `noticed` 过滤加同名条件。
 - **必须并回 SSE 帧**：它与 `retry-report`/`backlog-nudge` 一样只出现在 `/api/product/l1` snapshot，不在 `/api/product/l1/stream` 全量帧里——`useL1.apply` 的 carried 过滤已包含它，否则下一帧就把它冲掉。
 - 呈现仍是既有 `PulseNoticed` 行（dot + 单行 fact + 时间）→ `DetailSheet`，**没有新交互、不占新预算**（Noticed ≤5）。
