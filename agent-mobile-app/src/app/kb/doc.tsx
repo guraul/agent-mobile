@@ -5,25 +5,21 @@ import { ArrowLeft, RefreshCw } from "lucide-react-native";
 import { colors, spacing } from "@/theme";
 import { ScreenHeader, Text, Box, Button } from "@/components";
 import { loadToken } from "@/services/auth";
-import { fetchKbDoc } from "@/services/memory/client";
+import { fetchKbDoc, type KbDoc } from "@/services/memory/client";
 import { KB_READ_ENABLED } from "@/config/features";
 import { t, useLocale } from "@/i18n";
 
 // KB Document Reader（v0.1.1）：Memory → Knows → Search → Result → Document 的最后一环。
 // 只读（canonical = llm-wiki vault）；BFF /api/product/kb/doc/[...path] 受限读取（vault 内 + .md + 防 traversal）。
 
-interface KbDoc {
-  title: string;
-  content: string;
-  updatedAt: number;
-  ref: string;
-}
 
 export default function KbDocScreen() {
   const router = useRouter();
   const { ref, title } = useLocalSearchParams<{ ref: string; title?: string }>();
   useLocale();
   const [doc, setDoc] = useState<KbDoc | null>(null);
+  // homebase 侧把知识库关掉时（configured:false）显示「未启用」，不是错误
+  const [vaultOff, setVaultOff] = useState(false);
   // 开关关闭时不要「加载中」首帧（effect 要等首帧后才跑）；开启时恢复原行为
   const [loading, setLoading] = useState(KB_READ_ENABLED);
   const [error, setError] = useState<string | null>(null);
@@ -39,11 +35,14 @@ export default function KbDocScreen() {
     if (!ref) return Promise.resolve();
     return loadToken()
       .then(() => fetchKbDoc(ref))
-      .then((d) => {
-        setDoc(d);
+      .then((res) => {
+        setVaultOff(!res.configured);
+        setDoc(res.item);
         setError(null);
       })
       .catch((e: unknown) => {
+        // 真异常要能盖掉上一次的「未启用」，否则错误被空态遮蔽
+        setVaultOff(false);
         setError(e instanceof Error ? e.message : String(e));
       })
       .finally(() => {
@@ -71,9 +70,9 @@ export default function KbDocScreen() {
         testID="kb-doc-header"
       />
       <ScrollView style={s.scroll} contentContainerStyle={s.content}>
-        {!KB_READ_ENABLED ? (
+        {!KB_READ_ENABLED || vaultOff ? (
           <Box padding="sm" backgroundColor="surface.1" rounded="md" testID="kb-doc-disabled">
-            <Text variant="caption" color="muted">{t("pulse.knowledge.disabled.body")}</Text>
+            <Text variant="caption" color="muted">{t("pulse.knowledge.unconfigured")}</Text>
           </Box>
         ) : error ? (
           <Box padding="sm" backgroundColor="surface.1" rounded="md" testID="kb-doc-error">
