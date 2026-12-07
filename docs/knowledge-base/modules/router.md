@@ -1,7 +1,8 @@
 # modules/router.md —— 路由与应用壳
 
-> 最后更新: 2026-12-06 | commit: `7721f6c`
+> 最后更新: 2026-12-07 | commit: `af6b1d0`
 > 覆盖路径: `agent-mobile-app/src/app/**`, `agent-mobile-app/src/components/pulse/*Sheet.tsx`, `agent-mobile-app/src/services/conversation-kind.ts`, `agent-mobile-app/src/services/drawer-gesture.ts`, `agent-mobile-app/src/services/attention/talk.ts`, `agent-mobile-app/src/theme/**`, `agent-mobile-app/src/config/features.ts`
+> 上一版：2026-12-06 · commit：`7721f6c`
 > 上一版：2026-09-21 `feat/companion-ui-migration`（Companion UI Migration：单表面导航，取消 4-tab）
 
 ## 模块职责
@@ -24,7 +25,7 @@ Settings / Memory / Knowledge 检索以 contextual sheet 呈现（不再是 tab 
 | `src/app/assignments.tsx` | `/assignments` | Responsibilities 列表（WATCHING 行 → FundSheet） |
 | `src/app/assignments/[id].tsx` | `/assignments/[id]` | Responsibility 详情 |
 | `src/app/attention/[id].tsx` | `/attention/[id]` | Attention 详情（evidence + 关联 assignment 只读投影） |
-| `src/app/kb/doc.tsx` | `/kb/doc` | KB 文档阅读屏（params ref/title）；**读开关 `KB_READ_ENABLED=false` 时不发 `fetchKbDoc`，改渲染 `kb-doc-disabled` 空态**（见下节） |
+| `src/app/kb/doc.tsx` | `/kb/doc` | KB 文档阅读屏（params ref/title）；**两个关闭条件任一命中就渲染 `kb-doc-disabled` 未启用空态**（App 开关 `KB_READ_ENABLED=false` 时不发 `fetchKbDoc`；开关开着但 BFF 回 `configured:false` 也进同一张卡，#268），见下节 |
 | `src/app/memory.tsx` | `/memory` | **Redirect → `/`**（legacy 兼容，避免旧深链 404） |
 | `src/app/me.tsx` | `/me` | **Redirect → `/`**（legacy 兼容；配置能力迁入 SettingsSheet） |
 | `src/app/+not-found.tsx` | 404 | expo-router 自动生成（未列，由模板提供） |
@@ -92,18 +93,19 @@ Settings / Memory / Knowledge 检索以 contextual sheet 呈现（不再是 tab 
   离线/加载态 header 也带返回按钮（`talk-back`），不会把用户困在子页。
 - `/talk` 内部按会话 directory 运行时分流到 chat / chatcode 两壳，**不新增路由**（见上节）。
 
-## 知识库读取断开（2026-12-05，#264）对路由面的影响
+## 知识库读取断开（2026-12-05，#264 / 2026-12-06，#268）对路由面的影响
 
 **路由表零变化**：没有新增 / 删除 / 重命名任何 route，`/kb/doc` 与 Settings → Knowledge 入口都照旧，改的只是这两个入口的**渲染与取数**。
 
-| 位置 | `KB_READ_ENABLED=false` 时 |
+| 位置 | 关闭时 |
 |---|---|
-| `src/app/kb/doc.tsx`（`/kb/doc`） | `load()` 开头短路，**不发 `fetchKbDoc`**；主体渲染 `testID=kb-doc-disabled` 空态（`pulse.knowledge.disabled.body`）；`loading` 初值由 `true` 改成 `KB_READ_ENABLED`，因此关闭态**不会闪一帧「Loading…」**（`kb-doc-loading` 不出现），error 分支同样不出现 |
-| `components/pulse/KnowledgeSheet.tsx`（Settings → Knowledge sheet） | 整块短路成「知识库已暂停」（`testID=knowledge-disabled`），不发 `listKbDecisions` / `searchKb` |
+| `src/app/kb/doc.tsx`（`/kb/doc`） | **两个条件任一命中**都渲染 `testID=kb-doc-disabled` 卡（文案 `pulse.knowledge.unconfigured`）：① `KB_READ_ENABLED=false` → `load()` 开头短路，**不发 `fetchKbDoc`**；② 开关开着但 BFF 回 `configured:false` → `vaultOff` 置位。`loading` 初值 = `KB_READ_ENABLED`，关闭态**不闪一帧「Loading…」**（`kb-doc-loading` 不出现）；真异常在 catch 里先清 `vaultOff` 再置 error，**error 分支不会被空态遮蔽** |
+| `components/pulse/KnowledgeSheet.tsx`（Settings → Knowledge sheet） | `KB_READ_ENABLED=false` → 整块短路成「知识库已暂停」（`testID=knowledge-disabled`），不发 `listKbDecisions` / `searchKb`；开关开着但 `configured:false`（#268）→ **不短路、不报错**，查询非空显示 `knowledge-unconfigured`、查询为空显示 `knowledge-decisions-unconfigured`（见 [pulse-stream.md](pulse-stream.md) 事实登记 2026-12-06） |
 
 - 开关唯一来源：`agent-mobile-app/src/config/features.ts` 的 `KB_READ_ENABLED`（只有字符串 `"true"` 算开，默认关闭；构建期内联，改值要重新打包，不是线上热开关）。
-- 手动刷新（`/kb/doc` 的 `RefreshCw` → `reload()`）在关闭态同样空转，不会绕过开关。
-- 重连 = 设 `EXPO_PUBLIC_KB_READ_ENABLED=true` 重新构建；调用方、route params、e2e 一律不动。边界与盘点见 [KB_BOUNDARY.md](../KB_BOUNDARY.md)。
+- **`load()` 不在 effect 同步段改状态**（#269 lint 修复）：关闭分支直接 `return Promise.resolve()`，靠 `useState(KB_READ_ENABLED)` 初值收敛 loading；同步 `setState` 会触发级联渲染。
+- 手动刷新（`/kb/doc` 的 `RefreshCw` → `reload()`）在关闭态同样空转（`reload()` 开头短路），不会绕过开关。
+- 重连 = 设 `EXPO_PUBLIC_KB_READ_ENABLED=true` 重新构建；homebase 侧还要开 `KB_VAULT_READ_ENABLED`（否则仍走 `configured:false` 空态）。调用方、route params、e2e 一律不动。边界与盘点见 [KB_BOUNDARY.md](../KB_BOUNDARY.md)。
 
 ## 对外暴露的接口/导出
 

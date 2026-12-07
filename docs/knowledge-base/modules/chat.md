@@ -1,7 +1,8 @@
 # modules/chat.md —— 聊天（项目对话 / Talk）
 
-> 最后更新: 2026-11-05 | commit: `68ef330`
+> 最后更新: 2026-12-07 | commit: `af6b1d0`
 > 覆盖路径: `agent-mobile-app/src/app/talk.tsx`, `agent-mobile-app/src/components/chat/**`, `agent-mobile-app/src/components/chat/zcode/**`, `agent-mobile-app/src/services/auth.ts`, `agent-mobile-app/src/services/message-merging.ts`, `agent-mobile-app/src/services/message-reducer.ts`, `agent-mobile-app/src/services/opencode-client.ts`, `agent-mobile-app/src/services/opencode-events.ts`, `agent-mobile-app/src/services/busy-signal.ts`, `agent-mobile-app/src/services/command-receipt.ts`, `agent-mobile-app/src/services/conversation-kind.ts`, `agent-mobile-app/src/services/assignment/**`, `agent-mobile-app/src/services/handoff/**`
+> 上一版：2026-11-05 · commit：`68ef330`
 > 上一版：2026-10-10 · commit：`feat(chat): chat 页强制 agent=companion + 去 agent 选择器 + 思考卡收敛（#57 E3-a 客户端半边）`
 > 上一版：2026-10-10 · commit：`refactor(chat): 退役 /assignments /projects 斜杠内白卡 + 命令反馈改回执 chip + chatcode 开 Layers（#59）`
 > 上一版：2026-10-10 · commit：`feat(chat): busy 真实信号 + 状态行三点脉动（#58）`（数据层 `services/busy-signal.ts` 纯函数+单测；状态行由 `sending` 改 `busy`；#33 queue 分流仍未动）
@@ -229,6 +230,7 @@ SSE: BFF /api/opencode/stream（Bearer JWT + ?sessionID= 过滤）
 - **勿把对象塞进 `<Text>`/`<Markdown>`**：运行时字段可能是对象（如 `info.error` 是 NamedError `{name,data}`），直接渲染会 React error #31 → 白屏。必须经 `errorText()` 等安全转字符串。
 - **勿只监听 `question.v2.asked`**：opencode 实际发 `question.asked`（v1 兼容名），两端命名都要同时兼容，否则实时弹窗不触发。
 - 单测：`message-merging.test.ts`（含 error step 字符串/对象 case）、`message-reducer.test.ts`（含 SSE 透传 error case）、`order-sim.test.ts`（模拟完整 SSE 链路）。
+- **改 Assignment 命令族要同步三处**：`services/assignment/client.ts` 的 `AssignmentCommand` 联合类型（当前 8 种 `kind`：`fund`/`remind`/`confirm`/`reject`/`revoke`/`repair`/`compensate`/`list`）→ 同文件 `parseAssignmentCommand` 的解析分支与 `executeAssignmentCommand` 的执行分支 → `client.test.ts` 的「所有命令 kind 有对应执行分支（类型完整性哨兵）」数组。该数组是**手写列全 8 个 kind** 的字面量：从联合类型删 kind 它会类型报错，**新增 kind 它不会自动发现**，得手工补进去，否则哨兵形同虚设。
 - **勿复活 #59 退役的 `InnerCard`/`dutiesCard`/`projectsCard` 家族**：气泡内白卡只有两张——#98 定时任务确认卡（`assignmentCard`）与 #61 移交卡（`handoffCard`）；查看任务的正确路径是自然语言问 companion（只读）。
 - **勿把隐藏块搬进展示层剥离**：`assignmentCard` step 由 `mergeMessages`（数据层）产出，`stripHtmlComments` 只是残缺注释的兜底；两层都剥离会让"块在正文中间"这类 case 出现错位。
 - E2E：`scripts/e2e/pulse-e2e.mjs` 覆盖打开项目 → 发消息 → 顺序校验；`test/steps-verify*.mjs` 验证旁白渲染；`test/agent-pill-verify.mjs` 验证 agent 循环 + prompt 参数；`test/model-sheet-verify.mjs` 验证模型弹出框；`test/bff-e2e.mjs` 验证登录 + 打字机 + 动态模型（阶段 2）；`test/diag/*.mjs` 各种诊断/隔离验证脚本。
