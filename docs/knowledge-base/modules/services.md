@@ -1,7 +1,8 @@
 # modules/services.md —— opencode 对接服务层
 
-> 最后更新: 2026-10-11 | commit: `68ef330`
+> 最后更新: 2026-12-07 | commit: `af6b1d0`
 > 覆盖路径: `agent-mobile-app/src/config/opencode.ts`, `agent-mobile-app/src/services/attention/**`, `agent-mobile-app/src/services/auth.ts`, `agent-mobile-app/src/services/bff-config.ts`, `agent-mobile-app/src/services/bff-health.ts`, `agent-mobile-app/src/services/busy-signal.ts`, `agent-mobile-app/src/services/filter-models.ts`, `agent-mobile-app/src/services/memory/client.ts`, `agent-mobile-app/src/services/message-merging.ts`, `agent-mobile-app/src/services/message-reducer.ts`, `agent-mobile-app/src/services/message-refetch.ts`, `agent-mobile-app/src/services/model-prefs.ts`, `agent-mobile-app/src/services/opencode-client.ts`, `agent-mobile-app/src/services/opencode-events.ts`, `agent-mobile-app/src/services/project-status.ts`, `agent-mobile-app/src/services/runtime-presence.ts`, `agent-mobile-app/src/services/l1.ts`, `agent-mobile-app/src/services/assignment/client.ts`, `agent-mobile-app/src/services/external/client.ts`, `agent-mobile-app/src/services/activity/**`, `agent-mobile-app/src/services/agency/**`, `agent-mobile-app/src/components/chat/**`, `agent-mobile-app/src/hooks/useProjectEvents.ts`
+> 上一版：2026-10-11 · commit：`68ef330`
 > 2026-10-29：补 `services/agency/*`、`services/external/*`、`services/activity/*` 事实登记，见文末「agency / external / activity」。
 > ⚠️ **v2 要点**：REST `{data}` 信封（client 解包）；消息列表仅元数据+单条拉 content；agent/model **建会话定**（chat 侧 companion+opencode-go/deepseek-v4.1-flash，常量在 conversation-kind.ts；chatcode 切换走 switchAgent/switchModel）；事件流无 message.updated（text.started 占位→delta→text.ended→execution.*/stream.resync 节流 refetch）；question→form；busy 白名单见 busy-signal.ts（v2 事件名）。详见 [API.md](../API.md) 2026-10-11 块。
 > 上一版：2026-10-10 · commit：`feat(chat): busy 真实信号（#58）`（新增 `busy-signal.ts` 纯函数 + 单测；ChatPanelZ 状态行判据由 `sending` 改为事件驱动 busy）
@@ -33,7 +34,7 @@ auth.ts ──Bearer JWT──► 认证（homebase 用户）       opencode 凭
 | `agent-mobile-app/src/config/opencode.ts` | BFF baseUrl + token + runtimeBaseUrl（`getBaseUrl()` = runtime 覆盖优先回退 env） |
 | `agent-mobile-app/src/services/runtime-presence.ts` | v0.1.1：runtime 失败分类（opencode-offline/bff-offline/auth/other）+ companion 文案；只有可确认 opencode 不可达才算 offline |
 | `agent-mobile-app/src/services/attention/talk.ts` | v0.1.1：Attention→会话解析共享层（Resume 优先 / market Create+engage / offline 上抛）；`MARKET_TALK_DIRECTORY` 常量 |
-| `agent-mobile-app/src/services/memory/client.ts` | +`fetchKbDoc(ref)`（v0.1.1：/api/product/kb/doc 受限读取，供 KB 阅读屏） |
+| `agent-mobile-app/src/services/memory/client.ts` | Memory 投影 + Forget + KB 三件套（`fetchKbDoc` / `searchKb` / `listKbDecisions`）。**2026-12-06 起三者都回 `{configured, …}`**：`fetchKbDoc(ref)` → `KbDocResult {configured, item}`，知识库未启用时 `configured:false`、`item:null`，**不抛 `kb doc empty response`**（#268）；类型 `KbDoc` 也从这里导出 |
 | `agent-mobile-app/src/services/auth.ts` | JWT 登录/登出/username/存取/401 联动（AsyncStorage） |
 | `agent-mobile-app/src/services/bff-config.ts` | BFF 地址运行时覆盖（AsyncStorage key `pulse_bff_url`，方案 C 重启生效） |
 | `agent-mobile-app/src/services/bff-health.ts` | `probeBffHealth(url)`：OPTIONS `/api/auth/login` 探测 BFF 在线（2xx-4xx 在线，超时默认 3s） |
@@ -63,7 +64,7 @@ auth.ts ──Bearer JWT──► 认证（homebase 用户）       opencode 凭
 | `renameSession(id,title)` | `PATCH /session/{id}` | 重命名 |
 | `listMessages(id,{limit,offset})` | `GET /session/{id}/message` | 消息列表（**chronological**） |
 | `getSessionStatus(directory?)` | `GET /session/status?directory=` | busy/retry 状态表 |
-| `replyPermission(id,permissionID,response)` | `POST /session/{id}/permissions/{pid}` | 回复权限（once/always/reject） |
+| `replyPermission(sessionID, requestID, reply, message?)` | `POST /session/{sessionID}/permissions/{requestID}/reply` | 回复权限（`once`/`always`/`reject`；`message` 可选，随 reject 带上）——**全仓唯一权限回复路径**（`ChatPanelZ`/`ChatPanel` 传 `p.sessionID` + `p.id`） |
 | `sendMessage(id,body)` | `POST /session/{id}/message` | 同步发送 |
 | `sendMessageAsync(id,body)` | `POST /session/{id}/prompt_async` | 异步发送（流式）。body 可带 `agent`/`model`（**按消息指定**，session 建后不可变）。**#57 起 chat 侧（kind==="chat"）三处发送固定 `agent:"companion"` + `model:"opencode-go/deepseek-v4.1-flash"`**（均写死不可改，取自 `CHAT_MODEL`；伴侣 agent：只读 + 产品动作，服务端禁 bash/edit 全家——模型变更史与依据见 chat.md「#57 E3-a 客户端半边」段与 issue #111）；chatcode 侧仍发 agents 列表当前选中值 + model 状态 |
 | `abort(id)` | `POST /session/{id}/abort` | 中止 |
@@ -73,10 +74,9 @@ auth.ts ──Bearer JWT──► 认证（homebase 用户）       opencode 凭
 | `listQuestions()` | `GET /question` | 待处理 question 请求（agent 用 `question` 工具提问后等待回答） |
 | `replyQuestion(requestID, answers)` | `POST /question/{id}/reply` | 回答 question（`answers: string[][]`，每问一答） |
 | `rejectQuestion(requestID)` | `POST /question/{id}/reject` | 拒绝 question（避免 agent 永久等待） |
-| `listPermissions()` | `GET /permission` | 待处理权限请求（bash/edit/外部目录访问等） |
-| `replyPermission(requestID, reply)` | `POST /permission/{id}/reply` | 回复权限（`once`/`always`/`reject`） |
-| `listPermissions()` | `GET /permission` | 待处理权限请求（bash/edit/external_directory 等） |
-| `replyPermission(requestID, reply, message?)` | `POST /permission/{id}/reply` | 回复权限（`once`/`always`/`reject`，可带 message） |
+| `listPermissions()` | `GET /permission` | 待处理权限请求（bash/edit/external_directory 等）；SSE 不重放 `permission.asked`，打开聊天时靠它恢复 pending 权限 |
+
+> 权限相关**只有上面两行**：本表旧版曾把 `listPermissions` / `replyPermission` 各写两遍、并写成 `POST /permission/{id}/reply`——客户端没有这个调用（真实路径见 `replyPermission` 行）。
 
 **401 处理**：任何 REST 调用返回 401 → `handleUnauthorized()`（清 token + 触发 `onUnauthorized` 回调，pulse 顶部显示登录横幅）。
 
@@ -169,7 +169,8 @@ auth.ts ──Bearer JWT──► 认证（homebase 用户）       opencode 凭
 - **`/session/status` 可能有幽灵条目**：opencode 会残留**已删除 session** 的 busy/retry 状态（`GET /session/{id}` 返回 NotFound）。useProjectEvents 目前直接采信 statusMap，**未做**交叉校验——是已知缺口，可能导致误判某项目 running。修复方向：仅当 session id 在 `listSessions` 结果中才采信其 busy 状态。
 - **所有纯函数改动必须同步单测**：`*.test.ts` 与源码同目录（vitest `include` 匹配 `src`）。
 - **手机端不再持有 opencode 凭证**：只有 BFF 侧 `.env.local` 有 `OPENCODE_USERNAME/PASSWORD`。
-- 端点新增/修改后更新 `docs/knowledge-base/API.md`。
+- **`configured:false` 不是错误**（#268）：`fetchKbDoc` / `searchKb` / `listKbDecisions` 返回的 `configured:false` 表示知识库当前未启用（homebase `KB_VAULT_READ_ENABLED` 关），**必须按空态渲染、不得 throw 或判成请求失败**；判断「知识库开没开」只看这个字段。
+- **端点新增/修改后更新 `docs/knowledge-base/API.md`。**
 
 
 ## Phase 4-6 追加 services（当前活跃）

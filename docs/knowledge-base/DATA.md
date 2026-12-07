@@ -1,6 +1,6 @@
 # DATA.md —— 数据查询指南
 
-> 最后更新: 2026-11-10 | commit: `68ef330`
+> 最后更新: 2026-12-07 | commit: `af6b1d0`
 > 覆盖路径: `agent-mobile-app/app.json`, `agent-mobile-app/eas.json`, `agent-mobile-app/src/config/opencode.ts`, `agent-mobile-app/src/services/message-merging.ts`, `agent-mobile-app/src/services/opencode-client.ts`, `agent-mobile-app/src/services/project-status.ts`, `agent-mobile-app/src/theme/colors.ts`
 
 ## 数据实体清单
@@ -46,7 +46,8 @@
 | 会话当前忙闲状态 | REST `/session/status` | `opencodeClient.getSessionStatus()`；**只含活跃会话**，其余按 idle 处理 |
 | 会话最近一条消息时间 | REST `/session/{id}` | `getSession(id).time.updated`（状态判定的活跃度基准，勿用 project.time.updated） |
 | 某会话最近 50 条消息 | REST `/session/{id}/message?limit=50` | `opencodeClient.listMessages(id, {limit:50})`；返回 **chronological（旧在前）** |
-| 消息是否包含工具调用 | SSE / REST parts | `msg.parts` 中 `type==="tool"`（tool/state.status/input） |
+| 消息是否包含工具调用 | SSE / REST parts | `msg.parts` 中 `type==="tool"`（`state.status` / `state.input` / `state.title`） |
+| 工具调用的结果文本在哪 | tool part 的 `state` | **v2 真机在 `state.content[]` 的 text part**（`{type,text}[]`，不是 `state.output`）；v1 旧形状 `state.output`（字符串）仍优先——`message-merging.ts` 的 `toolResultText()` 按「`output` 非空 → 用它，否则拼 `content[]`」取值，两形状都读不到就返回 `undefined`（输出面板/回执会是空，见 issue #83） |
 | 某项目聚合状态 | 计算 | `determineProjectStatus()`（见 project-status.ts，running/idle 中性判定） |
 | 状态有哪些取值 | `project-status.ts` | `ProjectStatus = "running" \| "idle"`（Phase 3 起：needs-you 只来自 Attention store，见 services/attention/） |
 | 颜色值 | `agent-mobile-app/src/theme/colors.ts` | `colors.*` |
@@ -76,3 +77,4 @@ session CRUD               OpenCode Server                useProjectEvents / Pro
 - 消息顺序问题排查：先 curl 确认 API 返回顺序（**chronological**），再检查 reducer 插入与 mergeMessages 是否保持了该顺序。
 
 > Phase 1-6 追加：产品层持久化在 BFF SQLite（product_events / attention_items / assignments / assignment_proposals，见 homebase 知识库 DATA.md）；Memory 投影来自 `~/.opencode`（memx canonical）；KB 检索来自 llm-wiki vault。手机端数据源：`services/attention/`（含 talk 会话解析）、`services/assignment/`（含 projection）、`services/proposal/`（v0.1.1）、`services/memory/`（含 fetchKbDoc）、`services/runtime-presence.ts`。
+> **KB 读取的返回形状（2026-12-06 起）**：`fetchKbDoc(ref)` → `{configured, item}`（`configured:false` = 知识库未启用，`item:null`，**不是错误、不抛错**）；`searchKb` / `listKbDecisions` 同样返回 `{configured, …}`。查「知识库是不是开着」只看这个字段，别当接口故障。

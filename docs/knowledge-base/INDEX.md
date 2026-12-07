@@ -1,7 +1,8 @@
 # Agent Mobile 项目知识库 · 索引总览
 
-> 最后更新: 2026-11-18 | commit: `f9378ff`
+> 最后更新: 2026-12-07 | commit: `af6b1d0`
 > 覆盖路径: `agent-mobile-app/package.json`, `agent-mobile-app/pnpm-workspace.yaml`, `agent-mobile-app/app.json`, `agent-mobile-app/src/app/_layout.tsx`, `agent-mobile-app/src/app/index.tsx`, `agent-mobile-app/src/components/index.ts`, `agent-mobile-app/src/services/opencode-client.ts`, `agent-mobile-app/src/theme/index.ts`, `agent-mobile-app/scripts/serve-static.mjs`, `deploy/**`
+> 上一版：2026-11-18 · commit：`f9378ff`
 > 上一版：2026-09-29 · **双 chat 页（epic #35）五项收官**：`/talk` 单路由 + 运行时 directory 判据分流到
 > chat（伴侣页）/ chatcode（工作台壳）两形态，含命令族回执 chip（#59 起取代内白卡）、工具折叠组、thinking、
 > diff 卡、composer 两态、排队队列。talk/assignments/kb 已全部浅色化。
@@ -81,7 +82,7 @@ Settings（连接/账号/BFF 地址/model 偏好）/ Memory / Knowledge / Fund �
 | memx 记忆插件部署/诊断（注入通道、USER.md 落盘、kv 诊断查法） | opencode 侧 | `docs/knowledge-base/OPERATIONS.md` §memx v2 记忆插件 |
 | Knowledge sheet（KB 检索 → `/kb/doc`） | pulse-stream | `agent-mobile-app/src/components/pulse/KnowledgeSheet.tsx` |
 | **知识库边界 / llm-wiki 断开状态** | [KB_BOUNDARY.md](KB_BOUNDARY.md) | 读开关、写路径责任、盘点结论 |
-| KB 文档阅读屏（`/kb/doc`） | services | `agent-mobile-app/src/app/kb/doc.tsx` |
+| KB 文档阅读屏（`/kb/doc`；开关 `KB_READ_ENABLED=false` 或 BFF `configured:false` → `kb-doc-disabled` 未启用空态） | services | `agent-mobile-app/src/app/kb/doc.tsx` |
 | Runtime presence（opencode 离线识别与诚实呈现） | services | `agent-mobile-app/src/services/runtime-presence.ts` |
 | Responsibilities / Assignment 管理面 + 详情（授权/执行历史投影，revoke/repair/compensate） | services | `agent-mobile-app/src/app/assignments/` + `services/assignment/` |
 | Attention 详情屏（evidence + 关联 assignment 只读投影） | services | `agent-mobile-app/src/app/attention/[id].tsx` |
@@ -235,6 +236,7 @@ homebase BFF（对外 `https://106.13.181.13`，经 Caddy；内部 `127.0.0.1:19
 | 新增页面（ contextual stack route） | `agent-mobile-app/src/app/<name>.tsx` + 在 `_layout.tsx` 登记 `Stack.Screen` |
 | 新增 contextual sheet | `agent-mobile-app/src/components/pulse/<X>Sheet.tsx` + 在 `index.tsx` 挂载 |
 | 改颜色 | `agent-mobile-app/src/theme/colors.ts` |
+| 知识库读取开关 / 「未启用」空态 | App 闸 `agent-mobile-app/src/config/features.ts`（`KB_READ_ENABLED`，默认关）；服务端闸由 `src/services/memory/client.ts` 的 `{configured,…}` 返回值承载（`fetchKbDoc`/`searchKb`/`listKbDecisions`）；边界与重连见 [KB_BOUNDARY.md](KB_BOUNDARY.md) |
 | 新增组件 | `agent-mobile-app/src/components/<category>/xxx.tsx` + 在 index.ts 导出 |
 | 跑单测 | `pnpm test`（vitest） |
 | 跑 E2E | `pnpm e2e` / `pnpm e2e:nosend`（见 OPERATIONS.md） |

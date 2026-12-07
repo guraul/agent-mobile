@@ -1,7 +1,8 @@
 # modules/components.md —— 组件库
 
-> 最后更新: 2026-12-06 | commit: `7721f6c`
+> 最后更新: 2026-12-07 | commit: `af6b1d0`
 > 覆盖路径: `agent-mobile-app/src/components/index.ts`, `agent-mobile-app/src/components/primitives/**`, `agent-mobile-app/src/components/feedback/**`, `agent-mobile-app/src/components/navigation/**`, `agent-mobile-app/src/components/PlaceholderScreen.tsx`, `agent-mobile-app/src/i18n/**`, `agent-mobile-app/src/i18n/README.md`, `agent-mobile-app/src/theme/**`
+> 上一版：2026-12-06 · commit：`7721f6c`
 
 ## 模块职责
 
@@ -77,7 +78,7 @@
 
 **已迁移**（三期基线 258 条：第 1 期 Pulse / Attention / 各 sheet 102 条；第 2 期 chat / chatcode 面板与 legacy 聊天壳 99 条 `chat.*`；第 3 期 service 层拼句与回执 57 条，`assignment.card.*` / `assignment.command.*` / `handoff.card.*` / `handoff.target.*` / `command.failed` / `runtime.*`）。约定：组件顶部调 `useLocale()` 订阅、渲染期 `t()`；service 纯函数直接调 `t()`（locale 是模块级全局，无需 React）；`key` 命名 `<surface>.<component>.<key>`。
 
-**后续增量**（三期之后的 PR 逐个加，不在上面的 258 里）：A2 最近的决定（`kb.decisions.*`，PR #208）、B1+ 续接相对时间（`pulse.continue.when.*` 带 `_one`/`_other` 复数，PR #209）、market 分组文案（`pulse.marketGroup.*`，#140）、#264 知识库暂停空态 **`pulse.knowledge.disabled.title` / `.body`**（en + zh，KnowledgeSheet 与 `/kb/doc` 共用）。**2026-12-06 实测 `src/i18n/index.ts` 的 `en` / `zh` 各 372 条 key**（`MessageDict` 的 `satisfies` 强制两表同集，只改一边会类型报错）——改文案先对表数，别引用旧的 258。
+**后续增量**（三期之后的 PR 逐个加，不在上面的 258 里）：A2 最近的决定（`kb.decisions.*`，PR #208）、B1+ 续接相对时间（`pulse.continue.when.*` 带 `_one`/`_other` 复数，PR #209）、market 分组文案（`pulse.marketGroup.*`，#140）、#264 知识库暂停空态 **`pulse.knowledge.disabled.title` / `.body`**（en + zh；`/kb/doc` 已不再用它，现仅 KnowledgeSheet 关闭态 `knowledge-disabled` 用）、#268 未启用提示 **`pulse.knowledge.unconfigured`**（**2026-12-06 只改了值没加 key**：原「知识库 vault 未配置（LLM_WIKI_VAULT）」→「知识库暂未启用。」/ `"Knowledge base is off for now."`，`/kb/doc` 的 `kb-doc-disabled` 与 KnowledgeSheet 的 `knowledge-unconfigured` / `knowledge-decisions-unconfigured` 三处共用）。**2026-12-07 实测 `src/i18n/index.ts` 的 `en` / `zh` 各 372 条 key**（`MessageDict` 的 `satisfies` 强制两表同集，只改一边会类型报错）——改文案先对表数，别引用旧的 258；#268 后仍是 372。
 
 **未迁移（残留）**：`SupportingList` 的分组/动作标签、`FeaturedItem` 的 `Review:` 无障碍文案、domain 标签（Market / Coding / Pulse）、`handoff-message.ts` 投喂给 agent 的首条消息（面向模型而非界面）。assignment 标题/记忆正文/项目名/用户数据**不进字典**（含服务端错误 message，原样透传，插值到回执里）。详见 `agent-mobile-app/src/i18n/README.md`。
 

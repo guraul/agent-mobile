@@ -1,7 +1,8 @@
 # API.md —— 接口清单
 
-> 最后更新: 2026-11-18 | commit: `f9378ff`
+> 最后更新: 2026-12-07 | commit: `af6b1d0`
 > 覆盖路径: `agent-mobile-app/package.json`, `agent-mobile-app/pnpm-workspace.yaml`, `agent-mobile-app/src/services/opencode-client.ts`, `agent-mobile-app/src/services/opencode-events.ts`, `agent-mobile-app/src/services/busy-signal.ts`, `agent-mobile-app/src/services/auth.ts`
+> 上一版：2026-11-18 · commit：`f9378ff`
 > 上一版：2026-08-30 · commit：`d255c48`（补 /api/auth/logout 端点）
 
 > ⚠️ **2026-10-11 E1：opencode v2 契约（权威实测，详见 issue #53 评论与 PR #15/#68）**——BFF 对外契约不变（`/api/opencode/rest/*`、`/api/opencode/stream`），BFF 内部完成 v1→v2 翻译：
@@ -78,17 +79,18 @@
 | `/session/{id}/message` | GET | 消息列表（**chronological，旧在前**） | `opencodeClient.listMessages` |
 | `/session/{id}/message` | POST | 发送消息（同步） | `opencodeClient.sendMessage` |
 | `/session/{id}/prompt_async` | POST | 异步发送消息（流式） | `opencodeClient.sendMessageAsync` |
-| `/session/{id}/permissions/{permissionID}` | POST | 回复权限请求（once/always/reject） | `opencodeClient.replyPermission` |
+| `/session/{id}/permissions/{permissionID}/reply` | POST | 回复权限请求（body `{reply: once\|always\|reject, message?}`） | `opencodeClient.replyPermission(sessionID, requestID, reply, message?)` |
 | `/session/{id}/abort` | POST | 中止执行 | `opencodeClient.abort` |
 | `/config/providers` | GET | 模型/提供商列表（动态模型下拉） | `opencodeClient.listProviders` |
 | `/agent` | GET | agent 列表（ChatPanel 加载 primary agent 的 model） | `opencodeClient.listAgents` |
 | `/question` | GET | 待处理 question 请求列表（`{id, sessionID, questions[]}`，agent 等待回答） | `opencodeClient.listQuestions` |
 | `/question/{requestID}/reply` | POST | 回答 question（body `{answers: string[][]}`，每问一答，answer 为选中 label 数组） | `opencodeClient.replyQuestion` |
 | `/question/{requestID}/reject` | POST | 拒绝/跳过 question（避免 agent 永久等待） | `opencodeClient.rejectQuestion` |
-| `/permission` | GET | 待处理权限请求列表（`{id, sessionID, permission, patterns, metadata}`，agent 等待授权） | `opencodeClient.listPermissions` |
-| `/permission/{requestID}/reply` | POST | 回复权限请求（body `{reply: once\|always\|reject, message?}`，bash/edit/外部目录等访问授权） | `opencodeClient.replyPermission` |
-| `/permission` | GET | 待处理权限请求列表（`{id, sessionID, permission, patterns, metadata}`，agent 等待授权） | `opencodeClient.listPermissions` |
-| `/permission/{requestID}/reply` | POST | 回复权限请求（body `{reply: once\|always\|reject, message?}`，bash/edit/外部目录等访问授权） | `opencodeClient.replyPermission` |
+| `/permission` | GET | 待处理权限请求列表（`{id, sessionID, permission, patterns, metadata}`，agent 等待授权）；SSE 不重放 `permission.asked`，打开聊天时靠它恢复 | `opencodeClient.listPermissions` |
+
+> **权限回复只有 session 一条路径**：客户端唯一的 `replyPermission(sessionID, requestID, reply, message?)` 实现发
+> `POST /session/{sessionID}/permissions/{requestID}/reply`（`ChatPanelZ` / `ChatPanel` 都传 `p.sessionID` + `p.id`）。
+> 本表旧版曾并列一行 `POST /permission/{requestID}/reply`（且整表复制了两遍）——那是笔误，客户端没有这个调用。
 
 **opencode 认证**：Basic auth（`OPENCODE_USERNAME`/`OPENCODE_PASSWORD`，BFF 侧环境变量）。**手机端不持有**。
 **opencode 监听**：`--hostname 127.0.0.1`（仅 BFF 本机可达，公网不可直连）。
@@ -117,9 +119,12 @@
 ## Assignment（Phase 5，手机端最小接入）
 
 `src/services/assignment/client.ts`：proposal/confirm/reject/revoke/list REST 封装 + 斜杠命令解析（纯函数，有测试）。
-ChatPanelZ `send()` 前拦截：`/assign fund <code> above-target|above <v>|below <v> [at HH:MM]`（market，恒需确认）、
-`/assign remind <text> at HH:MM`（one-shot personal，低风险直接激活）、`/confirm /reject /revoke <prp_|asg_ id>`、`/assignments`。
-命令不发给 Agent；执行结果经 `Alert.alert` 反馈。E2E：`pnpm e2e[:nosend]`（登录前置已内建）。
+ChatPanelZ `send()` 前拦截（`parseAssignmentCommand`，只认 `/` 开头；解析不出就当普通消息发给 agent）：
+`/assign fund <code> above-target|above <v>|below <v> [at HH:MM]`（market，恒需确认；缺 `at` 默认 14:50）、
+`/assign remind <text> at HH:MM`（one-shot personal，低风险直接激活）、
+`/confirm /reject /revoke /repair <prp_|asg_ id>`、`/run-now /skip <asg_ id>`（补偿动作，`kind:"compensate"`）、
+`/assignments`（列出 active）——合计 **8 个 `AssignmentCommand` kind**，`client.test.ts` 有「所有命令 kind 有对应执行分支」类型哨兵。
+命令不发给 Agent；执行结果经回执 chip（`kind:"receipt"` step）反馈。E2E：`pnpm e2e[:nosend]`（登录前置已内建）。
 
 **出口② 定时任务确认卡（#98，切片 2 / 跨仓 #60）**：模型回复末尾输出隐藏块 `<!--assignment-card:{…}-->`
 → `services/assignment/card-payload.ts` 提取/校验/剥离 → `mergeMessages` 产出 `assignmentCard` step
