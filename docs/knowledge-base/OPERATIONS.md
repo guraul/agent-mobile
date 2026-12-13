@@ -142,7 +142,7 @@ npx expo start --port 9928 --host lan
 | 耗时 | 首次约 14 分钟（含 Gradle 缓存冷启），缓存命中后更快 |
 | 产物 | 运行页面底部 **Artifacts → `pulse-apk-<sha>-<abi>`**（内含 `app-release.apk`，**约 18 MB**，保留 14 天） |
 | 签名 | **debug keystore**（Expo 生成工程的 release 默认行为）——只够真机侧载验证，**不能上架** |
-| 体积构成（2026-12-13） | APK **18 MB**：dex 3.0+2.7 MB（R8 后 2–3 个）、原生库 7.2 MB（24 个 `.so` 全部压缩）、JS bundle 1.7 MB、`resources.arsc` 1.3 MB、`res` 1.1 MB |
+| 体积构成（2026-12-13） | APK **18 MB**（各项均为 **APK 内压缩后**口径）：dex 3.0+2.7 MB（R8 后 2–3 个；解压后合计约 14 MB）、原生库 7.2 MB（24 个 `.so` 全部压缩；解压后 21.9 MB）、JS bundle 1.7 MB（解压后 4.8 MB）、`resources.arsc` 1.3 MB、`res` 1.1 MB，其余约 1 MB 为 `META-INF`/manifest 等 |
 | 体积开关 | 在 `app.json` 的 `expo-build-properties.android`：`enableMinifyInReleaseBuilds`（R8）、`enableShrinkResourcesInReleaseBuilds`、`useLegacyPackaging`（压缩 `.so`）、`enableBundleCompression`（压缩 bundle）|
 | 代价 | `.so` 与 bundle 改为安装/启动时解压：设备占用更大、首次启动略慢（换来 45 → 18 MB）|
 | 自签证书 | `plugins/withNetworkSecurityConfig.js` 把 `assets/certs/server-ca.pem`（公钥证书，2036 到期）打进包里，只为 `106.13.181.13` 加信任锚。**证书换了必须重新打包**；私钥永不入库 |
