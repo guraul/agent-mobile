@@ -1,7 +1,7 @@
 # Agent Mobile 项目知识库 · 索引总览
 
-> 最后更新: 2026-12-07 | commit: `af6b1d0`
-> 覆盖路径: `agent-mobile-app/package.json`, `agent-mobile-app/pnpm-workspace.yaml`, `agent-mobile-app/app.json`, `agent-mobile-app/src/app/_layout.tsx`, `agent-mobile-app/src/app/index.tsx`, `agent-mobile-app/src/components/index.ts`, `agent-mobile-app/src/services/opencode-client.ts`, `agent-mobile-app/src/theme/index.ts`, `agent-mobile-app/scripts/serve-static.mjs`, `deploy/**`
+> 最后更新: 2026-12-14 | commit: `d47d0cd`
+> 覆盖路径: `agent-mobile-app/package.json`, `agent-mobile-app/app.json`, `agent-mobile-app/plugins/withNetworkSecurityConfig.js`, `agent-mobile-app/assets/certs/server-ca.pem`, `agent-mobile-app/src/app/_layout.tsx`, `agent-mobile-app/src/app/index.tsx`, `agent-mobile-app/src/components/index.ts`, `agent-mobile-app/src/services/opencode-client.ts`, `agent-mobile-app/src/theme/index.ts`, `deploy/**`
 > 上一版：2026-11-18 · commit：`f9378ff`
 > 上一版：2026-09-29 · **双 chat 页（epic #35）五项收官**：`/talk` 单路由 + 运行时 directory 判据分流到
 > chat（伴侣页）/ chatcode（工作台壳）两形态，含命令族回执 chip（#59 起取代内白卡）、工具折叠组、thinking、
@@ -123,7 +123,8 @@ Settings（连接/账号/BFF 地址/model 偏好）/ Memory / Knowledge / Fund �
 | 官方 SDK | @opencode-ai/sdk | ^1.18.15 | 协议参考（本项目自写 client） |
 | 测试 | vitest | ^4.1.10 | 纯逻辑单元测试 |
 | E2E | playwright-core | — | 浏览器端到端（复用 playwright-skill 依赖） |
-| 构建(云) | eas-cli（EAS Build） | 21.x | Android APK/AAB |
+| 构建(云) | eas-cli（EAS Build） | 21.x | Android APK/AAB（release 开 R8 压缩，APK ~18MB） |
+| 打包压缩 | expo-build-properties（SDK 57 插件） | — | R8 minify + shrinkResources + bundleCompression + legacyPackaging（45MB → ~18MB，2026-12-13 #261） |
 | 静态服务 | node:http（自写） | — | 9929 web 预览（生产，Caddy 443 对外） |
 
 ## 仓库拓扑
@@ -148,7 +149,8 @@ agent-mobile/                                  # git 根仓库
 ├── scripts/pipeline/                         # ★ pipeline 入口（由 dsh-pipeline 生成，禁止手改）
 ├── docs/newdesign/                           # ★ 新设计文档与 HTML 视觉稿（用户活跃编辑中）
 └── agent-mobile-app/                          # ★ 当前活跃的 Expo 应用
-    ├── app.json / eas.json                    # EAS + 应用配置
+    ├── app.json / eas.json                    # EAS + 应用配置（plugins：expo-build-properties 压缩开关 + withNetworkSecurityConfig）
+    ├── plugins/withNetworkSecurityConfig.js   # 构建期注入内置信任：拷证书到 res/raw + 生成 network_security_config.xml
     ├── package.json                           # 依赖（见技术栈表）
     ├── pnpm-workspace.yaml                    # 包源排除规则（非 workspace）
     ├── .env.local                             # 环境变量（未提交，见 OPERATIONS.md）
@@ -157,7 +159,7 @@ agent-mobile/                                  # git 根仓库
     │   ├── e2e/pulse-e2e.mjs                  # Playwright E2E（含发消息）
     │   └── e2e/phase13-e2e.mjs                # Playwright E2E（Phase 13 链路）
     │   └── reset-project.js                   # create-expo-app 模板残留（可忽略）
-    ├── assets/                                # 图标/启动图
+    ├── assets/                                # 图标/启动图 + certs/server-ca.pem（公钥证书，仅构建期注入，私钥不入库）
     └── src/
         ├── app/_layout.tsx                    # 根 Stack（单表面：index/talk/assignments/attention/kb）
         ├── app/index.tsx                      # Pulse 根界面（Hero/Featured/Supporting/Noticed/Entry）
@@ -246,3 +248,4 @@ homebase BFF（对外 `https://106.13.181.13`，经 Caddy；内部 `127.0.0.1:19
 | 打 APK | `build-apk` workflow（Actions → Run workflow，或打 tag `apk-*`）产出 artifact `pulse-apk-<sha>-<abi>`（见 OPERATIONS.md；本机不再需要 Android SDK / EAS） |
 | 发布/分发 APK | 本机 `pnpm apk:publish`（取最近一次构建产物 → scp 到服务器 → 切 `pulse-latest.apk` 软链 → 留最近 5 个）；手机在财务后台 `https://106.13.181.13:9928/files` 下载（`apk-download-9928.service` 已退役） |
 | 改应用元信息（包名/名称/主题色） | `agent-mobile-app/app.json` |
+| 改打包压缩 / 内置信任自签证书 | `agent-mobile-app/app.json` 的 `expo.plugins`（`expo-build-properties.android` 四项压缩开关；`./plugins/withNetworkSecurityConfig` + `assets/certs/server-ca.pem`，默认只信任 `106.13.181.13`；换证书须重建 APK） |

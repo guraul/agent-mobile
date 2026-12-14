@@ -1,7 +1,7 @@
 # DATA.md —— 数据查询指南
 
-> 最后更新: 2026-12-07 | commit: `af6b1d0`
-> 覆盖路径: `agent-mobile-app/app.json`, `agent-mobile-app/eas.json`, `agent-mobile-app/src/config/opencode.ts`, `agent-mobile-app/src/services/message-merging.ts`, `agent-mobile-app/src/services/opencode-client.ts`, `agent-mobile-app/src/services/project-status.ts`, `agent-mobile-app/src/theme/colors.ts`
+> 最后更新: 2026-12-14 | commit: `d47d0cd`
+> 覆盖路径: `agent-mobile-app/app.json`, `agent-mobile-app/eas.json`, `agent-mobile-app/plugins/withNetworkSecurityConfig.js`, `agent-mobile-app/assets/certs/server-ca.pem`, `agent-mobile-app/src/config/opencode.ts`, `agent-mobile-app/src/services/message-merging.ts`, `agent-mobile-app/src/services/opencode-client.ts`, `agent-mobile-app/src/services/project-status.ts`, `agent-mobile-app/src/theme/colors.ts`
 
 ## 数据实体清单
 
@@ -13,11 +13,14 @@
 | ProjectEvent（聚合） | id/projectPath/name/status/statusLabel/summary/updated/sessionIDs | 运行时计算（useProjectEvents refs） | `agent-mobile-app/src/services/project-status.ts` |
 | DisplayStep（展开后） | kind（user/text/reasoning/tool/toolGroup/receipt/assignmentCard/handoffCard/error）/id/text/tool/status/createdAt | 运行时计算（mergeMessages） | `agent-mobile-app/src/services/message-merging.ts` |
 | 主题令牌 | colors/typography/spacing/radius/motion/icons/shadows | TS 常量 | `agent-mobile-app/src/theme/*.ts` |
-| 应用配置 | name/slug/package/主题色 | JSON | `agent-mobile-app/app.json` |
+| 应用配置 | name/slug/package/主题色 + plugins（`expo-build-properties` 压缩开关 / `withNetworkSecurityConfig`） | JSON | `agent-mobile-app/app.json` |
 | 构建配置 | build profiles | JSON | `agent-mobile-app/eas.json` |
+| 内置信任证书（仅公钥） | X.509 公钥证书（不含私钥） | 仓库 `assets/certs/` → 构建时拷入 Android `res/raw/server_ca.pem` | `agent-mobile-app/assets/certs/server-ca.pem`（由 `plugins/withNetworkSecurityConfig.js` 注入，只对 `106.13.181.13` 生效） |
 | 连接参数 | baseUrl/username/password | `.env.local`（未提交） | `agent-mobile-app/src/config/opencode.ts` |
 
 **应用无本地数据库**：项目/会话/消息数据全部由 OpenCode Server 提供（REST + SSE 流式增量）。
+
+> **证书不是运行时数据**：`server-ca.pem` 只用于**构建期**给 Android 加信任锚（生成 `network_security_config.xml`），App 运行时不读写它；换证书必须重新构建 APK。
 
 > **OpenCodeSession 形状归一（#115）**：生产 v2 的 session **没有顶层 `directory`**，目录只在 `location.directory`
 > （`{"id":"ses_…","location":{"directory":"/root/project/x"}}`）。`opencode-client` 的 `getSession` /
@@ -52,6 +55,7 @@
 | 状态有哪些取值 | `project-status.ts` | `ProjectStatus = "running" \| "idle"`（Phase 3 起：needs-you 只来自 Attention store，见 services/attention/） |
 | 颜色值 | `agent-mobile-app/src/theme/colors.ts` | `colors.*` |
 | 应用包名/名称 | `agent-mobile-app/app.json` | `expo.name` / `expo.android.package` |
+| 打包压缩开关 / 证书注入 | `agent-mobile-app/app.json` | `expo.plugins` → `expo-build-properties.android`（minify/shrinkResources/bundleCompression/useLegacyPackaging）+ `./plugins/withNetworkSecurityConfig`（信任锚域名默认 `106.13.181.13`） |
 | 构建 profile | `agent-mobile-app/eas.json` | `build.preview/production` |
 
 ## 数据变更链路

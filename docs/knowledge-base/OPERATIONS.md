@@ -1,7 +1,7 @@
 # OPERATIONS.md —— 构建与运维
 
-> 最后更新: 2026-11-18 | commit: `f9378ff`
-> 覆盖路径: `agent-mobile-app/package.json`, `agent-mobile-app/pnpm-workspace.yaml`, `deploy/**`, `scripts/pipeline/**`, `agent-mobile-app/scripts/serve-static.mjs`, `agent-mobile-app/app.json`, `.github/workflows/deploy-web.yml`
+> 最后更新: 2026-12-14 | commit: `d47d0cd`
+> 覆盖路径: `agent-mobile-app/package.json`, `agent-mobile-app/pnpm-workspace.yaml`, `deploy/**`, `scripts/pipeline/**`, `agent-mobile-app/scripts/serve-static.mjs`, `agent-mobile-app/app.json`, `agent-mobile-app/plugins/withNetworkSecurityConfig.js`, `agent-mobile-app/assets/certs/server-ca.pem`, `.github/workflows/deploy-web.yml`
 > 本版（2026-11-05）：运行时模型切 go 档（#193）、入口改 443 同源、静态服务迁 9929（#212/#215）、旧结论清理（#199/#216）
 > 上一版：2026-10-11 · E1 生产 opencode 升级 v2.0.26（issue #53）
 > ⚠️ **opencode v2 要点（2026-10-11 生产窗口实测）**：
@@ -151,6 +151,12 @@ npx expo start --port 9928 --host lan
 | 服务端存放 | `/root/project/agent-mobile/downloads/` |
 | 手机下载 | 打开财务后台 `https://106.13.181.13:9928/files` → 进入 `/root/project/agent-mobile/downloads` → 点 `pulse-latest.apk` |
 
+**登录报 `SSLHandshakeException: Trust anchor for certification path not found`（自签证书）排障**：
+
+- 成因：443 入口是自签证书，Android 系统信任库不含它。`plugins/withNetworkSecurityConfig.js` 在构建时把 `assets/certs/server-ca.pem`（公钥）拷成 `res/raw/server_ca.pem` 并生成 `res/xml/network_security_config.xml`，**只为 `106.13.181.13` 加信任锚**（其余仍走系统 CA）。缺资源文件时插件直接让构建失败（`缺证书文件`）。
+- 排障顺序：① 确认包构建自 `d47d0cd` 之后且 `app.json` plugins 含 `./plugins/withNetworkSecurityConfig`；② `unzip -l app-release.apk | grep -E 'server_ca|network_security_config'` 能看到两份资源；③ 旧包先 `adb uninstall com.guraul.pulse` 再装（配置烘进 APK，热更无效）；④ 服务端换过证书 → 必须替换 `server-ca.pem` 并重新打包。
+- **勿用「全局信任所有证书」绕过**；长期正解是换真证书（域名 + Let's Encrypt），届时删插件与证书。
+
 > **为什么发布走本机而不是 CI 直推**（2026-11-17 实测）：
 >
 > | 路径 | 速度 | 18 MB 用时 |
@@ -210,7 +216,7 @@ eas build:list -p android --limit 1               # 查状态/拿下载 URL
 eas build:download --build-id <id> --non-interactive   # 下载 APK 到本地
 ```
 
-- preview profile：`buildType: apk` + `gradleCommand ":app:assembleRelease -PreactNativeArchitectures=arm64-v8a"`（eas.json），产物约 40-50MB
+- preview profile：`buildType: apk` + `gradleCommand ":app:assembleRelease -PreactNativeArchitectures=arm64-v8a"`（eas.json），产物约 18MB（未开 R8/压缩开关时曾 40-50MB；四项开关与体积构成见上节「APK 构建」）
 - 构建产物在 expo.dev 项目页下载（`https://expo.dev/accounts/guraul/projects/agent-mobile-pulse`）
 - **构建命令勿前台阻塞运行**（易挂起会话）：用 `nohup ... &` 后台跑，约 10-20 分钟完成
 - 首次需 `eas init --account guraul --non-interactive`（已执行，项目 ID 已写入 app.json）

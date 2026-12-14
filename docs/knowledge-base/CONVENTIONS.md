@@ -1,7 +1,7 @@
 # CONVENTIONS.md —— 约定与陷阱
 
-> 最后更新: 2026-11-18 | commit: `f9378ff`
-> 覆盖路径: `agent-mobile-app/package.json`, `agent-mobile-app/pnpm-workspace.yaml`, `agent-mobile-app/AGENTS.md`, `agent-mobile-app/app.json`, `agent-mobile-app/eas.json`, `agent-mobile-app/scripts/serve-static.mjs`, `scripts/pipeline/**`, `deploy/**`
+> 最后更新: 2026-12-14 | commit: `d47d0cd`
+> 覆盖路径: `agent-mobile-app/package.json`, `agent-mobile-app/pnpm-workspace.yaml`, `agent-mobile-app/AGENTS.md`, `agent-mobile-app/app.json`, `agent-mobile-app/eas.json`, `agent-mobile-app/plugins/withNetworkSecurityConfig.js`, `agent-mobile-app/assets/certs/server-ca.pem`, `agent-mobile-app/scripts/serve-static.mjs`, `scripts/pipeline/**`, `deploy/**`
 
 ## 代码风格与命名约定
 
@@ -59,6 +59,7 @@
 | **`Alert.alert` 在 RN Web 是空函数** | `react-native-web/dist/exports/Alert/index.js` 就是 `class Alert { static alert() {} }`——**9928 线上（web）所有 `Alert.alert` 调用零反馈**，全仓 25 处（ChatPanelZ 12 处：Assignment 命令反馈 / Duties·Projects 卡动作结果 / 附件·语音占位）。用户只看到"点了没反应"，且 e2e 抓不到（无 DOM 变化、无 console error） | ✅ **已修（issue #43 / PR #45）**：一律用 `showAlert()`（`src/services/alert.tsx`）——原生仍走系统弹窗，Web 走 `AlertHost`（LightSheet 呈现，**必须挂在组件树最后**，已在 `_layout.tsx` 的 Stack 之后）。纯逻辑在 `alert-core.ts`（vitest 环境是 node，载不动 JSX+RN）。**上一行的 `Alert.alert` 建议仅对原生成立，web 端不适用** |
 | **ErrorUtils 覆盖闪退（release）** | release 下覆盖 RN 全局错误 handler 有递归崩溃风险 | 移除 `ErrorUtils.setGlobalHandler` 覆盖（commit `824054f`） |
 | **Android 9+ 禁明文 HTTP** | BFF 是 `http://` 明文，Android 9+ 默认禁 cleartext → `UnknownServiceException: cleartext communication ... not permitted` | `expo-build-properties` 插件配 `android.usesCleartextTraffic: true`（app.json，commit `46473bf`） |
+| **Android 不信任服务端自签证书（登录直接失败）** | 443 入口是自签证书，系统信任库没有它 → `SSLHandshakeException: Trust anchor for certification path not found`；浏览器可点「继续访问」，App 没有这个交互 | `plugins/withNetworkSecurityConfig.js` 构建时把 `assets/certs/server-ca.pem` 拷进 `res/raw/` 并生成 `network_security_config.xml`，**只对 `106.13.181.13` 加信任锚**（其余仍走系统 CA）；缺证书文件构建直接报错。换证书必须重建 APK（内置信任的固有代价；正解是换真证书） |
 | **EAS 云构建无 .env.local** | `.env.local` 被 gitignore，EAS 云构建只拉 git 代码 → 用代码 fallback 地址，若 fallback 是旧 IP 则连错 BFF | 代码 fallback 保持正确地址 `https://106.13.181.13`（`src/config/opencode.ts`，2026-11-05 随 #185 改为 https）；或 EAS 环境变量注入 |
 | **SSE 只透传 info.error 不透传文本错误** | 模型调用失败时，错误在 assistant 消息的 **`info.error`**（对象 `{name, data:{message}}`），不在任何 part 里。`applyMessageUpdated` 若只保留 id/role/sessionID/time 会把 error 丢掉 → 实时不显示、要重进才见 | `applyMessageUpdated` 必须透传 `info.error`；`mergeMessages` 对带 error 的消息产出 `error` step |
 | **对象直接渲染 React error #31 → 白屏** | 运行时字段可能是对象（如 `info.error` = NamedError `{name,data}`），若直接塞进 `<Text>`/`<Markdown>`，React 报 "Objects are not valid as a React child"，**整棵组件树崩溃 → 全白屏**（曾表现为"打开聊天 load 一会儿全白"） | 渲染前用 `errorText()` 等安全转字符串；给 `info.error` 之类声明 `unknown` 类型而非 `string` |
@@ -78,6 +79,8 @@
 - **勿在界面里硬编码文案**：走 `src/i18n/` 的 `t()`（默认 `en`，`zh` 用 `satisfies` 补齐）；service 纯函数直接调 `t()`，组件顶部调 `useLocale()` 订阅。用户数据 / 服务端错误 message 不进字典。
 - **浅色 token 只在 `theme/light.ts`**：Pulse / talk / chatcode 等已迁移页不得直接写色值；assignments / kb 仍用 theme 索引的 legacy `colors`（D1）。`theme/companion/**` 是**暗色** Companion token，现仅由 pulse 下遗留组件（AIComposer / ConversationEntry / ActionChips / AIOrb / AIStatus / ThinkingDots / ContextChip / ConversationMessage / NoticedListSheet / AnimatedEntry）使用，**新代码不要再引**。
 - **`EXPO_TOKEN` / `EXPO_PUBLIC_OPENCODE_PASSWORD` 为敏感凭据** —— 不写入代码/文档/提交。
+- **`assets/certs/server-ca.pem` 是公钥证书，可入库**（`.gitignore` 对 `*.pem` 开了 `!assets/certs/server-ca.pem` 例外）；**私钥永不入库**。证书内容不贴进文档，只描述用途。
+- **勿随手关掉 release 打包压缩开关** —— `app.json` 的 `expo-build-properties.android`（`enableMinifyInReleaseBuilds` / `enableShrinkResourcesInReleaseBuilds` / `enableBundleCompression` / `useLegacyPackaging`）是 45MB → ~18MB 的包体基线（commit `d47d0cd`）；调整需实测 APK 体积并回归登录/证书链。
 - **expo 依赖版本必须匹配 SDK 57** —— 用 `pnpm exec expo install`（**不用 `npx` / `npm`，见 AGENTS.md 规则 14**），勿手工改版本号。
 - 写代码前遵守 `agent-mobile-app/AGENTS.md`：先读 https://docs.expo.dev/versions/v57.0.0/ 版本化文档。
 

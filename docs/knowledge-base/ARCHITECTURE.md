@@ -1,7 +1,7 @@
 # ARCHITECTURE.md —— 架构与数据流
 
-> 最后更新: 2026-11-18 | commit: `f9378ff`
-> 覆盖路径: `agent-mobile-app/package.json`, `agent-mobile-app/pnpm-workspace.yaml`, `agent-mobile-app/app.json`, `agent-mobile-app/eas.json`, `agent-mobile-app/scripts/serve-static.mjs`, `agent-mobile-app/src/app/_layout.tsx`, `agent-mobile-app/src/theme/**`, `deploy/**`
+> 最后更新: 2026-12-14 | commit: `d47d0cd`
+> 覆盖路径: `agent-mobile-app/package.json`, `agent-mobile-app/pnpm-workspace.yaml`, `agent-mobile-app/app.json`, `agent-mobile-app/eas.json`, `agent-mobile-app/plugins/withNetworkSecurityConfig.js`, `agent-mobile-app/assets/certs/server-ca.pem`, `agent-mobile-app/scripts/serve-static.mjs`, `agent-mobile-app/src/app/_layout.tsx`, `agent-mobile-app/src/theme/**`, `deploy/**`
 
 ## 整体架构
 
@@ -45,6 +45,7 @@ hooks 层（聚合状态）        src/hooks/useProjectEvents.ts
 ## 跨端/跨服务通信
 
 - **应用 ↔ homebase BFF**：HTTP + Bearer JWT；REST 经 `/api/opencode/rest/*` 转发，事件流走 `/api/opencode/stream`（BFF 做 v2→v1 翻译与缓冲合并）。
+- **App ↔ 自签证书（Android）**：服务端 443 用自签证书，系统信任库不含它。`agent-mobile-app/plugins/withNetworkSecurityConfig.js` 构建时把**公钥证书** `agent-mobile-app/assets/certs/server-ca.pem` 拷进 Android `res/raw/` 并生成 `network_security_config.xml`，**只对 `106.13.181.13` 加信任锚**（其余仍走系统 CA）；缺失则登录报 `SSLHandshakeException: Trust anchor … not found`。证书轮换需重新构建 App（`.pem` 为公钥可入库，私钥永不入库）。
 - **BFF ↔ OpenCode Server**：HTTP + Basic auth，端口 4096（仅 BFF 可达）。
 - **web 预览 ↔ 服务器**：静态文件服务，`agent-mobile-app/scripts/serve-static.mjs`（HTTP），端口 **9929**（2026-11-05 起；对外经 Caddy 443 提供，见 OPERATIONS）。
 - **对外 443 入口 ↔ BFF / 静态服务**：Caddy（`deploy/caddy/Caddyfile`）按路径分流——`/api/*`、`/_next/*`、`/files/*`、`/files` → BFF `127.0.0.1:19234`，其余 → 静态服务 `127.0.0.1:9929`；**`/files` 必须单列**（`/files/*` 不匹配无斜杠形式，否则 443 入口 404，2026-11-17 #256）。
@@ -107,7 +108,7 @@ hooks 层（聚合状态）        src/hooks/useProjectEvents.ts
 | 项目/会话/消息/权限 | OpenCode Server（进程内存 + 磁盘） | REST + SSE 流式增量 |
 | 主题 token | `agent-mobile-app/src/theme/*.ts` + `theme/light.ts`（浅色命名空间）+ `theme/companion/**`（Companion 专用 token） | TS 常量对象 |
 | 界面文案 | `agent-mobile-app/src/i18n/*.ts` | 零依赖类型化字典（`en` 默认 / `zh`） |
-| 应用配置 | `agent-mobile-app/app.json` / `eas.json` | JSON |
+| 应用配置 | `agent-mobile-app/app.json`（`expo-build-properties`：R8 minify / shrinkResources / bundleCompression / legacyPackaging；`withNetworkSecurityConfig` 插件）/ `eas.json` | JSON |
 | 连接参数 | `agent-mobile-app/.env.local`（未提交）+ AsyncStorage `pulse_bff_url`（运行时覆盖，Me 页写入，重启生效） | `EXPO_PUBLIC_OPENCODE_URL` 默认值 + `getBaseUrl()` 统一读取 |
 | 测试数据 | `src/services/*.test.ts` 内联构造 | vitest fixtures |
 
@@ -147,7 +148,8 @@ node scripts/serve-static.mjs    →  :9929 提供 HTTP 服务（gzip + /→/pul
 
 ```
 eas build -p android --profile preview
-  → 云端 Gradle assembleRelease（仅 arm64-v8a）
+  → 云端 Gradle assembleRelease（仅 arm64-v8a；app.json expo-build-properties 开启 R8 minify + shrinkResources +
+     bundleCompression + useLegacyPackaging，产物压缩到 ~18MB；构建时 withNetworkSecurityConfig 注入自签 CA）
   → expo.dev 提供 APK 下载
 ```
 
