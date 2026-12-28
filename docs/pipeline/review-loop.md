@@ -24,3 +24,7 @@ scripts/pipeline/merge-pr.sh --pr <PR号> --root <主工作区> --record .dsh-we
 
 细节见契约 §7.3（审核档位与身份）。
 <!-- <<< dsh-pipeline 生成区结束（以下可追加本仓自己的内容） -->
+
+## 审核模型（本仓手写区）
+
+审核模型以插件 `self-dsh-plugins/dsh-subagents/roles/reviewer.json` 的硬钉为准，改完角色文件需重启 dsh web 才生效；本仓配置不声明模型。`.dsh/pipeline.json` 的 `roles.reviewer.instructions` 仅在 `review prompt --role reviewer` 时生效。
